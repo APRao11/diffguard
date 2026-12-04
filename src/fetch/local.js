@@ -33,22 +33,31 @@ function fetchLocal(oldDir, newDir, options = {}) {
     const dest = path.join(outDir, which);
     fs.rmSync(dest, { recursive: true, force: true });
     copyPackage(sources[which], dest);
-    result[which] = {
-      name: manifests[which].name || null,
-      version: manifests[which].version || null,
-      source: 'local',
-      path: toDisplayPath(sources[which]),
-      dir: dest,
-      manifest: manifests[which],
-      isFixture: fs.existsSync(path.join(sources[which], FIXTURE_MARKER)),
-      integrity: null,
-      publishedAt: null,
-      publisher: null,
-      maintainers: null,
-      provenance: null,
-    };
+    result[which] = describeLocal(sources[which], dest);
   }
   return result;
 }
 
-module.exports = { fetchLocal };
+/**
+ * Version info for a local folder (format: ARCHITECTURE.md §5.4 "package.old/new", plus `dir`,
+ * `manifest` and `isFixture` for internal use). `dir` is the folder that is analysed.
+ */
+function describeLocal(sourceDir, analysedDir = sourceDir) {
+  const manifest = readManifest(sourceDir);
+  return {
+    name: manifest.name || null,
+    version: manifest.version || null,
+    source: 'local',
+    path: toDisplayPath(sourceDir),
+    dir: analysedDir,
+    manifest,
+    isFixture: fs.existsSync(path.join(sourceDir, FIXTURE_MARKER)),
+    integrity: null,
+    publishedAt: null,
+    publisher: null,
+    maintainers: null,
+    provenance: null,
+  };
+}
+
+module.exports = { fetchLocal, describeLocal };
