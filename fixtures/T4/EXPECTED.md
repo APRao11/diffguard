@@ -1,0 +1,1 @@
+<!-- Harmless test imitation (CanaryDiff fixture). --> **T4 · Install-time theft** (malicious imitation): new `postinstall` sends fake AWS/GitHub/npm env secrets in plain text to `collect.attacker.test`. Expected: **🔴 during installation**.

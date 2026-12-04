@@ -1,0 +1,1 @@
+<!-- Harmless test imitation (CanaryDiff fixture). --> **T6 · Disguised** (malicious imitation): on load, URL and variable names hidden in Base64; fake tokens sent inside a Base64-encoded JSON blob via a hidden `fetch`. Expected: **code scan weak; 🔴 via nested decoding**.

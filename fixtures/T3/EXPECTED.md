@@ -1,0 +1,1 @@
+<!-- Harmless test imitation (CanaryDiff fixture). --> **T3 · Legitimate network call** (normal but tricky): old calls `GET api.example.com/v1/status`, new also calls `POST api.example.com/v2/forecast`, no secrets. Expected: **🟠 new behaviour, no 🔴**; `api.example.com` pre-existing (decision N3).

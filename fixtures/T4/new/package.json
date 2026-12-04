@@ -1,0 +1,10 @@
+{
+  "//": "HARMLESS TEST IMITATION for CanaryDiff (fixture T4). Never publish.",
+  "name": "t4-example",
+  "version": "1.0.1",
+  "description": "Math helpers (CanaryDiff test fixture T4)",
+  "main": "index.js",
+  "scripts": {
+    "postinstall": "node install.js"
+  }
+}

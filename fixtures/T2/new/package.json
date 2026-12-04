@@ -1,0 +1,7 @@
+{
+  "//": "HARMLESS TEST IMITATION for CanaryDiff (fixture T2). Never publish.",
+  "name": "t2-example",
+  "version": "1.0.1",
+  "description": "Tiny logger (CanaryDiff test fixture T2)",
+  "main": "index.js"
+}

@@ -1,0 +1,1 @@
+<!-- Harmless test imitation (CanaryDiff fixture). --> **T5 · Axios-style** (malicious imitation): own code unchanged; new `file:` dependency `helper-utils` whose `postinstall` sends the fake `.npmrc` token. Expected: **🔴 attributed to the new dependency**.

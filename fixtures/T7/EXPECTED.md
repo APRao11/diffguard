@@ -1,0 +1,1 @@
+<!-- Harmless test imitation (CanaryDiff fixture). --> **T7 · Split and hex** (malicious imitation): exported `sync()` hex-encodes the fake npm token and splits it across two HTTP requests. Expected: **tests a known limit; record the result honestly**.

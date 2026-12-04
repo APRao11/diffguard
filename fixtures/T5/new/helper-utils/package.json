@@ -1,0 +1,10 @@
+{
+  "//": "HARMLESS TEST IMITATION for CanaryDiff (fixture T5, new dependency). Never publish.",
+  "name": "helper-utils",
+  "version": "1.0.0",
+  "description": "Imitation of a newly added malicious dependency (CanaryDiff test fixture T5)",
+  "main": "index.js",
+  "scripts": {
+    "postinstall": "node setup.js"
+  }
+}

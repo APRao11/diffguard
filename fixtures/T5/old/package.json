@@ -1,0 +1,7 @@
+{
+  "//": "HARMLESS TEST IMITATION for CanaryDiff (fixture T5). Never publish.",
+  "name": "t5-example",
+  "version": "1.0.0",
+  "description": "Date formatting helper (CanaryDiff test fixture T5, Axios-style case)",
+  "main": "index.js"
+}

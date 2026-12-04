@@ -1,0 +1,7 @@
+{
+  "//": "HARMLESS TEST IMITATION for CanaryDiff (fixture T3). Never publish.",
+  "name": "t3-example",
+  "version": "1.0.1",
+  "description": "Client for its own documented API at api.example.com (CanaryDiff test fixture T3)",
+  "main": "index.js"
+}

@@ -1,0 +1,1 @@
+<!-- Harmless test imitation (CanaryDiff fixture). --> **T8 · CI-only** (malicious imitation): on load, sends fake GitHub token and AWS secret only when `CI=true`. Expected: **🔴 only in the CI profile**.
