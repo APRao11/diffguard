@@ -4,3 +4,12 @@ out/
 .claude/
 CLAUDE.md
 CLAUDE.local.md
+
+# Added on Day 1 (DS)
+*.log
+npm-debug.log*
+.env
+.env.*
+tmp/
+.DS_Store
+Thumbs.db
