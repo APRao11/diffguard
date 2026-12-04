@@ -54,6 +54,15 @@ t5-example 1.0.0 → 1.0.1   Verdict: HOLD FOR REVIEW
 Tested: install, load, N exported functions · profiles dev + ci
 ```
 
+## Notes from Day 1 (DS)
+
+- **Formats:** sighting, finding and report formats are fixed in `ARCHITECTURE.md` §5.2–5.4. `static.json` already uses the report format (`mode: "static-only"`), so your `report.json` can start from `analyseStatic()` in `src/static/index.js` and add runtime findings, `sightings` and `preExisting`.
+- **Ready-made:** `src/report/levels.js` (emoji, counts) and `src/report/verdict.js` (the three verdict rules) exist and are tested through the CLI. Reuse them.
+- **Levels (decision N2):** a new dependency stays ⚪ and its install script is a separate 🟡; 🟠 is only for behaviour observed at runtime.
+- **T3 (decision N3):** both versions call `api.example.com`; only the new one calls `POST /v2/forecast`. `net:api.example.com` must be listed as pre-existing; the new endpoint may be 🟠 if your signatures include method and path.
+- **Ignore our own variables:** reads of `CANARYDIFF_*` variables (fixture guard, decision N4) are not package behaviour.
+- **Static-only results per fixture** are already in the "Day 1 static-only check" column of `TESTING.md`.
+
 ## Handover to AP
 
 - The testsuite command, plus the current results table (which cases pass, and any that don't).

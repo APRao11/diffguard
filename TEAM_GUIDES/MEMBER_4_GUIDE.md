@@ -30,6 +30,13 @@ Make the tool safe for **real** third-party packages by running them only in a s
 
 **Fallback:** if Docker or Actions fails by midday, stop and document it in `DECISIONS.md`. The demo then uses local-demo mode for fixtures and `--static-only` for real packages. Spend the afternoon on tasks 6–8.
 
+## Notes from Day 1 (DS)
+
+- Published versions already work in static mode: `node bin/canarydiff.js compare <pkg> <old> <new> --static-only`. It uses only `npm view` and `npm pack --ignore-scripts`, checks the tarball's integrity, and unpacks it to `out/<run>/old|new` (`src/fetch/registry.js`). `analyse.yml` can use this as the fallback when the sandbox is not available.
+- The repository's `.npmrc` sets `ignore-scripts=true` and `.gitattributes` keeps LF line endings (good for `Dockerfile` and shell scripts).
+- Docker mode must set `CANARYDIFF_FIXTURE_RUN=1` for fixtures (decision N4) and both `HOME` and `USERPROFILE` to the fake home.
+- `npm test` = `node --test "test/**/*.test.js"`; Day 1 ended with 40/40 passing.
+
 ## Key ideas (simple words)
 
 - **Container:** a throwaway mini-Linux computer. `--network none` means it has no network at all except its own loopback, so nothing can physically leave.

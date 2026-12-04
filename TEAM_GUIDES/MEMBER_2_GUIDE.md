@@ -47,9 +47,19 @@ Plant fake secrets, run the old and new versions of our own fixtures safely on a
 ## Expected output (one event, `out/T4/new-dev/events.jsonl`)
 
 ```
-{"t":1733220000123,"run":"new/dev","phase":"B1","pid":412,"proc":"node install.js","pkg":"t4-example","type":"http","host":"collect.attacker.test","port":443,"method":"POST","path":"/c","body":"AWS_ACCESS_KEY_ID=AKIA…"}
+{"t":1764849600123,"run":"new/dev","phase":"B1","pid":412,"proc":"node install.js","pkg":"t4-example","file":"install.js","type":"http","protocol":"https","host":"collect.attacker.test","port":443,"method":"POST","path":"/c","headers":{"content-type":"text/plain"},"body":"AWS_ACCESS_KEY_ID=AKIA…"}
 ```
 The old version's log for the same phase has no such event. That is what AU will turn into a finding.
+The exact event fields for every type (and for `sink.jsonl`) are in `ARCHITECTURE.md` §5.1.
+
+## Notes from Day 1 (DS)
+
+- **Fixture guard (decision N4):** fixture code sends nothing unless `CANARYDIFF_FIXTURE_RUN=1`. The runner must set it for the old **and** the new version. Reads of `CANARYDIFF_*` variables will appear in the logs; they are ours, not the package's.
+- **Fake home folder:** fixtures use `os.homedir()`. On Windows that reads `USERPROFILE`, on Linux `HOME`, so set **both** to the fake home.
+- **T5:** `helper-utils` is a `file:` dependency in `fixtures/T5/new/helper-utils/`; its `postinstall` is `node setup.js` and must run with the dependency's folder as current folder.
+- **Safety switch (task 7):** the marker alone is not enough, because anyone could put it into a published package. Allow execution only if the package came from a local folder (`source: "local"`), the source folder is inside this repository's `fixtures/`, **and** it contains `.canarydiff-fixture` (`ARCHITECTURE.md` §8). Downloaded packages already have any marker removed.
+- **CLI:** `src/cli/main.js` already parses `--mode`, `--profile` and `--timeout`. Today any mode other than `static-only` stops in `src/cli/compare.js`; replace that stop with your `local-demo` runner. Run folders: `out/<run>/{old,new}-{dev,ci}/` with `events.jsonl` and `sink.jsonl` in **each** run folder (`ARCHITECTURE.md` §4).
+- **Tests:** `npm test` runs only `test/**/*.test.js`. So `test/recorder-channels.js` is not run automatically, which is what you want for a script that makes real calls.
 
 ## Handover to AU
 
