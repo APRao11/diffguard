@@ -1,0 +1,6 @@
+node_modules/
+out/
+*.tgz
+.claude/
+CLAUDE.md
+CLAUDE.local.md

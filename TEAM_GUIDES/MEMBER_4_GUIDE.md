@@ -1,0 +1,59 @@
+# Member 4 guide: AP, Day 4
+
+**Your day:** Day 4, sandbox, release and demo readiness.
+**Modules:** M5 runner in **docker mode**, `docker/Dockerfile`, GitHub Actions workflows (F14), final validation, demo and viva material.
+**Read before your day:** brief §10.5, §13, §16.4, §18, §19, §21; `DECISIONS.md` (A, D); `ARCHITECTURE.md`; `TEAM_GUIDES/README.md`.
+**Also (repository owner, before Day 1):** add collaborators and push the planning files; see the end of this guide.
+
+## Your job in one sentence
+
+Make the tool safe for **real** third-party packages by running them only in a sealed container in GitHub Actions, then make sure everything works, is documented, and is ready to demonstrate.
+
+## Start-of-day prompt for your VS Code agent
+
+> Read `docs/PROJECT_BRIEF.md`, `DECISIONS.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md` (handover), `TESTING.md` and `TEAM_GUIDES/MEMBER_4_GUIDE.md`. Today is Day 4. First run the Day 3 testsuite command. Then build the Day 4 task list in order. The sandbox must use one container with `--network none`, a non-root user and resource limits; the sink runs inside it on 127.0.0.1. Never run third-party package code on this laptop. Never give workflows repository secrets. Test after each step, and commit at milestones. Do not add co-author lines or tool attribution to commits.
+
+## Tasks in order
+
+| # | Task | Done when |
+|---|---|---|
+| 1 | Run the Day 3 testsuite; cross-check AU's verdicts against brief §16.4 | Mismatches listed in `PROJECT_STATUS.md` |
+| 2 | `docker/Dockerfile`: Node 22, the tool, recorder and sink inside; non-root user for package code | Builds in GitHub Actions |
+| 3 | Runner **docker mode**: phase A with network (`npm install --ignore-scripts`, registry only); then a fresh container with `--network none`, `--cap-drop ALL`, memory/CPU/process limits, time limits; sink on `127.0.0.1` answers DNS; same phases and canaries as local-demo. Safety switch: real packages allowed only inside this image | T4 in Actions gives the same leak as locally |
+| 4 | `.github/workflows/testsuite.yml`: runs T1–T8 in docker mode on each push to `main`; uploads reports | Green run |
+| 5 | `.github/workflows/analyse.yml`: manual workflow, inputs package / old / new; uploads `report.html` + `report.json`; **no repository secrets** | One real published update analysed; run link in `EVIDENCE_LOG.md` |
+| 6 | Final validation: full suite in both modes; fix bugs (any file; tell its builder); complete `TESTING.md` | Results final and honest |
+| 7 | `README.md` final (what it is, setup, commands, safety); example reports in `examples/` | A new person can run it from the README |
+| 8 | `docs/DEMO_AND_VIVA.md`: 5-minute demo script (T1 clean → T5 Axios-style → T6 disguised → T8 CI-only → real package in Actions) and likely viva questions with answers | Whole team has read it |
+| 9 | Optional, only if 1–8 are done: O3 (false-alarm check on popular packages), O4 (GuardDog comparison) | Recorded in `TESTING.md` |
+| 10 | Handover/final status, `EVIDENCE_LOG.md` entry, final push | Pushed |
+
+**Fallback:** if Docker or Actions fails by midday, stop and document it in `DECISIONS.md`. The demo then uses local-demo mode for fixtures and `--static-only` for real packages. Spend the afternoon on tasks 6–8.
+
+## Key ideas (simple words)
+
+- **Container:** a throwaway mini-Linux computer. `--network none` means it has no network at all except its own loopback, so nothing can physically leave.
+- **Why GitHub Actions:** Linux machines with Docker that are wiped after each job. Team laptops are Windows and must never run unknown code.
+- **Phase A vs B:** dependencies are downloaded with scripts disabled while the network is on; then the network is cut, and only then may package code run.
+- **Identical conditions:** same image, canaries, phases and timing for old and new.
+
+## Commands to understand
+
+| Command | Meaning |
+|---|---|
+| `docker run --rm --network none --user node --memory 512m --pids-limit 256 --cap-drop ALL …` | The sandbox settings (runs in Actions, not on your laptop) |
+| GitHub → **Actions** → *analyse* → **Run workflow** | Analyse a real update in the cloud |
+| `node bin/canarydiff.js testsuite` | Local check of all eight cases |
+
+## Viva: be ready to explain
+
+- How the sandbox is kept safe: no network, non-root, limits, fresh container, fake secrets only, no repository secrets, safety switch.
+- Why unknown code never runs on laptops.
+- What is implemented vs future work (brief §20), and the limitations (brief §18).
+- The demo flow, and how to answer "can it catch every malicious update?" (No, and why.)
+
+## Before Day 1: repository owner tasks
+
+1. Add DS, AN and AU as collaborators (repository → **Settings** → **Collaborators** → **Add people**).
+2. Download `PROJECT_BRIEF.md` from the team's planning space and add it as `docs/PROJECT_BRIEF.md`.
+3. Push the planning files (this guide folder, `DECISIONS.md`, `PROJECT_STATUS.md`, `EVIDENCE_LOG.md`) as the first commit: `add project plan and team guides`.
