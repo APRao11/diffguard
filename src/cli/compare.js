@@ -11,6 +11,8 @@ const { emojiFor } = require('../report/levels');
 const { toDisplayPath } = require('../fetch/files');
 
 async function compareCommand({ positionals, opts }, io) {
+  if (opts.local && positionals.length !== 2) throw new UsageError('compare --local needs exactly two folders: <oldFolder> <newFolder>');
+  if (!opts.local && positionals.length !== 3) throw new UsageError('compare needs <package> <oldVersion> <newVersion>, or --local <oldFolder> <newFolder>');
   if (opts.mode !== 'static-only') {
     io.err.write(
       'Runtime analysis is not built yet (it arrives on Day 2: canaries, recorder, sink and local-demo runner).\n'
@@ -21,10 +23,8 @@ async function compareCommand({ positionals, opts }, io) {
 
   let fetched;
   if (opts.local) {
-    if (positionals.length !== 2) throw new UsageError('compare --local needs exactly two folders: <oldFolder> <newFolder>');
     fetched = fetchLocal(positionals[0], positionals[1], { outDir: opts.out });
   } else {
-    if (positionals.length !== 3) throw new UsageError('compare needs <package> <oldVersion> <newVersion>, or --local <oldFolder> <newFolder>');
     const { fetchPublished } = require('../fetch/registry');
     if (!opts.json) io.err.write(`Downloading ${positionals[0]} ${positionals[1]} and ${positionals[2]} with npm pack (scripts disabled)…\n`);
     fetched = await fetchPublished(positionals[0], positionals[1], positionals[2], { outDir: opts.out });
