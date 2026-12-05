@@ -21,7 +21,11 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
 - 5 Dec 2026 (Day 2, AN): cross-check of DS's fixtures and formats (usable, no fixture changed); MIT licence (decision L1); N2 approved with a condition (N2a); M4 canary generator + clean run environment; M7 fake sink (HTTP, TCP, DNS on 127.0.0.1); M6 recorder (all channels, fail closed, `netaudit.jsonl`); M5 local-demo runner (phases A–B4, time limits, process-tree kill, dev + ci); safety switch; CLI `compare --local … --mode local-demo`; all eight fixtures run in local-demo mode, facts in `TESTING.md`. `npm test`: 58/58 passed.
 
 ## In progress
-- (none)
+- Day 3 (AU), 5 Dec 2026. **Cross-check of AN's Day 2 logs (done):** re-ran T4, T5 and T8 in local-demo mode. All phases ✔ in every run; every `netaudit.jsonl` entry is 127.0.0.1 (nothing reached the real network). Every leaked value was looked up in `canaries.json`:
+  - T4: `new-dev`/`new-ci` `events.jsonl` line 7 → env-aws (key id + secret), env-gh, env-npm; phase B1; pkg `t4-example`, file `install.js`, proc `node install.js`; `sink.jsonl` line 1 same body. Old runs: nothing. ✔
+  - T5: `new-dev` line 4 → file-npmrc; phase B1; pkg `helper-utils`, file `setup.js`; line 1 = npm's `exec` of `node setup.js` with pkg `helper-utils`. `new-ci`: only the `file-read` of `home/.npmrc` (no file planted in ci), no request. ✔ (attribution to the dependency is correct)
+  - T8: only `new-ci` line 5 → env-gh, env-aws; phase B2; pkg `t8-example`, file `index.js`. `new-dev`: reads of `CANARYDIFF_FIXTURE_RUN` and `CI` only. ✔
+  - Notes (no change needed): sink events have `pkg: null` by design, so attribution must come from the matching recorder event; in B2–B4 `proc` is CanaryDiff's harness (`node harness.js …`), the real cause is in `pkg`/`file`; `file-read` paths are absolute (they contain the local folder name), so reports show them relative to the fake home (`~/.npmrc`). No problem found; nothing in AN's work was changed.
 
 ## Pending
 - Day 3 (AU), Day 4 (AP) tasks as listed in each member guide.
