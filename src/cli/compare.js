@@ -1,7 +1,7 @@
 'use strict';
 // `canarydiff compare`: fetch two versions (M1), compare them statically (M2 + M3), write static.json and
 // print a short summary. With --mode local-demo (Day 2) it then runs old and new of one of OUR fixtures
-// (M4-M7) and saves the raw runtime logs. Findings and verdicts from runtime come on Day 3.
+// (M4-M7), and (Day 3) traces the fake secrets (M8), compares old with new (M9) and writes the full report (M10).
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -88,34 +88,29 @@ async function localDemo({ positionals, opts }, io) {
     onRun: (r) => { if (!opts.json) io.err.write(`  finished ${r.run}\n`); },
   });
 
-  if (opts.json) io.out.write(`${JSON.stringify({ static: report, runtime }, null, 2)}\n`);
-  else io.out.write(formatLocalDemo(report, runtime, toDisplayPath(fetched.outDir)));
+  // Day 3: trace the fake secrets (M8), compare old with new (M9), write the full report (M10).
+  const { buildReport } = require('../report/build');
+  const full = buildReport(report, fetched.outDir, { mode: 'local-demo' });
+  const files = { report: toDisplayPath(full.files.report) };
+
+  if (opts.json) io.out.write(`${JSON.stringify(full.report, null, 2)}\n`);
+  else io.out.write(formatLocalDemo(full.report, runtime, files));
   return 0;
 }
 
 const PHASE_MARK = (p) => (!p ? '–' : p.timedOut ? '⏱' : p.ok ? '✔' : '✖');
 
-/** Terminal summary of a local-demo run: static findings, then the raw runtime logs (no runtime verdict yet). */
-function formatLocalDemo(report, runtime, outDir) {
-  const { package: pkg } = report;
-  const lines = [];
-  lines.push(`CanaryDiff local-demo run · ${pkg.name} ${pkg.old.version} → ${pkg.new.version} (team fixture; all traffic to the local sink)`);
-  lines.push('');
-  lines.push('Static layer (metadata + code):');
-  if (report.findings.length === 0) lines.push('  No metadata changes or new code hints found.');
-  for (const f of report.findings) lines.push(`  ${emojiFor(f.level)} ${f.title}`);
-  lines.push(`  Verdict (static only): ${report.verdict.text}`);
-  lines.push('');
-  lines.push('Runtime capture (raw logs only; findings and the full verdict come on Day 3):');
+/** Terminal summary of a local-demo run: one line per run (phases), then the report summary (M10). */
+function formatLocalDemo(report, runtime, files) {
+  const { terminalSummary } = require('../report/summary');
+  const lines = [`CanaryDiff local-demo run (team fixture; every destination redirected to the local sink)`];
   for (const r of runtime.runs) {
     const phases = ['A', 'B1', 'B2', 'B3', 'B4'].map((p) => `${p} ${PHASE_MARK(r.phases[p])}`).join('  ');
-    lines.push(`  ${r.run.padEnd(7)}  ${phases}  · ${r.events} events · ${r.sinkEntries} at sink · ${r.functionsCalled} function(s) called`);
+    lines.push(`  ${r.run.padEnd(7)}  ${phases}  · ${r.events} events · ${r.sinkEntries} at sink`);
     for (const e of r.errors) lines.push(`           ! ${e}`);
   }
   lines.push('');
-  lines.push(`Canary lookup table: ${runtime.canariesFile}`);
-  lines.push(`Logs: ${outDir}/{old,new}-{dev,ci}/events.jsonl and sink.jsonl (run.json, output.txt beside them)`);
-  return `${lines.join('\n')}\n`;
+  return `${lines.join('\n')}\n${terminalSummary(report, files)}`;
 }
 
 /** Short terminal summary of a static report. */
