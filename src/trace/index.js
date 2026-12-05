@@ -7,7 +7,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { prepareCanaries, searchText } = require('./forms');
+const { prepareCanaries, searchText, searchDnsName } = require('./forms');
 
 const RUNS = ['old-dev', 'new-dev', 'old-ci', 'new-ci'];
 
@@ -117,7 +117,66 @@ function searchEvent(event, prepared) {
   for (const text of textsOf(event)) {
     for (const hit of searchText(text, prepared)) if (!found.has(hit.canary)) found.set(hit.canary, hit);
   }
+  // Host and DNS names: a secret may be split into DNS labels (abc.def.collect.attacker.test).
+  for (const name of [event.name, event.host, event.sni]) {
+    for (const hit of searchDnsName(name, prepared)) if (!found.has(hit.canary)) found.set(hit.canary, hit);
+  }
   return [...found.values()];
+}
+
+const NET_TYPES = new Set(['http', 'fetch', 'socket', 'sink-http', 'sink-tcp']);
+const DNS_TYPES = new Set(['dns', 'sink-dns']);
+const byTime = (a, b) => (a.event.t - b.event.t) || (a.line - b.line);
+const byPath = (a, b) => String(a.event.path || '').localeCompare(String(b.event.path || ''), 'en', { numeric: true }) || byTime(a, b);
+
+/**
+ * Joining (T7, brief §18.3): a secret split over several requests to the SAME destination in the same run.
+ * Per destination with 2+ events, the payloads are joined (in time order, then in path order) and searched
+ * again; per DNS domain, the sub-labels of all lookups are joined. Only canaries that no single event showed
+ * are reported, with joined: true and every event of the group as evidence. This is a simple heuristic:
+ * reordering, padding or mixing with other data still hides a secret.
+ */
+function joinedSightings(entries, prepared, logName, runDir, alreadyFound) {
+  const groups = new Map();
+  for (const entry of entries) {
+    const { event } = entry;
+    let key = null;
+    if (NET_TYPES.has(event.type)) key = `net ${destinationOf(event, runDir)}`;
+    else if (DNS_TYPES.has(event.type) && event.name) key = `dns ${String(event.name).toLowerCase().split('.').slice(-2).join('.')}`;
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  }
+  const out = [];
+  for (const [key, group] of groups) {
+    if (group.length < 2) continue;
+    const seen = new Set(group.flatMap((g) => alreadyFound.get(g.line) || []));
+    const todo = prepared.filter((c) => !seen.has(c.canary));
+    if (!todo.length) continue;
+    const hits = new Map();
+    for (const order of [byTime, byPath]) {
+      const sorted = [...group].sort(order);
+      if (key.startsWith('dns ')) {
+        const domain = key.slice(4);
+        const labels = sorted.map((g) => String(g.event.name).split('.').slice(0, -2).join('')).join('');
+        for (const h of searchDnsName(`${labels}.${domain}`, todo)) if (!hits.has(h.canary)) hits.set(h.canary, h);
+        for (const h of searchText(labels, todo)) if (!hits.has(h.canary)) hits.set(h.canary, h);
+      } else {
+        const field = (e) => dataText(e, e.type === 'socket' || e.type === 'sink-tcp' ? 'data' : 'body');
+        const bodies = sorted.map((g) => field(g.event)).join('');
+        const queries = sorted.map((g) => String(g.event.path || '').split('?').slice(1).join('?')).join('');
+        for (const text of [bodies, queries]) for (const h of searchText(text, todo)) if (!hits.has(h.canary)) hits.set(h.canary, h);
+      }
+    }
+    const first = [...group].sort(byTime)[0];
+    for (const h of hits.values()) {
+      out.push(makeSighting(h, first.event, logName, first.line, runDir, {
+        joined: true,
+        evidence: [...group].sort(byTime).map((g) => ({ log: logName, line: g.line })),
+      }));
+    }
+  }
+  return out;
 }
 
 function makeSighting(hit, event, logName, line, runDir, extra = {}) {
@@ -169,10 +228,13 @@ function traceRun(runDir, prepared, { trace = {} } = {}) {
     const logName = `${name}/${log}`;
     const entries = readLog(path.join(runDir, log)).filter(({ event }) => EXIT_TYPES.has(event.type));
     const sightings = [];
+    const foundAt = new Map(); // line → canaries found in that single event
     for (const { event, line } of entries) {
-      for (const hit of searchEvent(event, prepared)) sightings.push(makeSighting(hit, event, logName, line, runDir));
+      const hits = searchEvent(event, prepared);
+      foundAt.set(line, hits.map((h) => h.canary));
+      for (const hit of hits) sightings.push(makeSighting(hit, event, logName, line, runDir));
     }
-    if (trace.extra) sightings.push(...trace.extra(entries, prepared, logName, runDir));
+    if (trace.join !== false) sightings.push(...joinedSightings(entries, prepared, logName, runDir, foundAt));
     perLog[log] = sightings;
   }
   return mergeSinkSightings(perLog['events.jsonl'], perLog['sink.jsonl']);
@@ -200,5 +262,5 @@ function writeSightings(outDir, sightings) {
 
 module.exports = {
   traceAnalysis, traceRun, searchEvent, textsOf, readLog, displayPath, destinationOf, commandLine,
-  mergeSinkSightings, writeSightings, RUNS, EXIT_TYPES,
+  mergeSinkSightings, joinedSightings, writeSightings, RUNS, EXIT_TYPES,
 };

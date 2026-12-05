@@ -46,7 +46,7 @@ const FORM_WORDS = {
 function formWords(form) {
   if (!form.includes('>')) return FORM_WORDS[form] || form;
   const outer = form.split('>')[0];
-  return `inside a ${(FORM_WORDS[outer] || outer).replace(/^in /, '')} block (${form})`;
+  return `inside a ${(FORM_WORDS[outer] || outer).replace(/^in /, '')} block, form ${form}`;
 }
 
 const phasesText = (phases) => phases.map((p) => PHASE_LABEL[p] || p).join(' and ');
@@ -172,7 +172,8 @@ function runtimeFindings({ diff, sightings, staticFindings = [], versions, mode 
     }
 
     const formText = forms.map(formWords).join(' / ');
-    const joinedText = joined ? `, split across ${uniq(mine.flatMap((s) => s.evidence.map((e) => `${e.log}:${e.line}`))).filter((e) => e.includes('events')).length} requests and joined by the tracer` : '';
+    const parts = Math.max(0, ...mine.filter((s) => s.joined).map((s) => s.evidence.filter((e) => e.log.endsWith('events.jsonl')).length));
+    const joinedText = joined ? `, split across ${parts} requests and joined by the tracer` : '';
     findings.push({
       id: `run.leak.${source}.${target}`,
       level: 'red',
