@@ -72,7 +72,8 @@ test('the run environment is built from scratch: no real variables, every home/t
     runDir, homeDir: path.join(runDir, 'home'), profile: 'dev', canaryEnv: set.env,
     run: 'new/dev', phase: 'B1', sink: { http: 1, tcp: 2, dns: 3 }, recorder: path.join(ROOT, 'src/recorder/preload.js'),
   });
-  const allowedSystem = new Set(['PATH', 'SystemRoot', 'WINDIR', 'SystemDrive', 'ComSpec', 'PATHEXT', 'LANG']);
+  // HOMEDRIVE is the drive letter of the fake home (computed from the run folder), so it may equal the real one.
+  const allowedSystem = new Set(['PATH', 'SystemRoot', 'WINDIR', 'SystemDrive', 'ComSpec', 'PATHEXT', 'LANG', 'HOMEDRIVE']);
   for (const [k, v] of Object.entries(env)) {
     if (allowedSystem.has(k)) continue;
     // Nothing else may be a copy of a real variable (for example USERNAME, OneDrive, the real PATH).
@@ -91,6 +92,31 @@ test('the run environment is built from scratch: no real variables, every home/t
   assert.equal(process.env.CANARYDIFF_FIXTURE_RUN, undefined, 'the guard is never set in our own process');
   const ci = buildRunEnv({ runDir, homeDir: path.join(runDir, 'home'), profile: 'ci', canaryEnv: set.env, run: 'new/ci', phase: 'B2', sink: { http: 1, tcp: 2, dns: 3 }, recorder: 'x.js' });
   assert.equal(ci.CI, 'true');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a child process started with the run environment sees none of the real environment values', () => {
+  const dir = tmpRoot();
+  const runDir = path.join(dir, 'old-ci');
+  const env = buildRunEnv({
+    runDir, homeDir: path.join(runDir, 'home'), profile: 'ci', canaryEnv: generateCanaries().env,
+    run: 'old/ci', phase: 'A', sink: { http: 1, tcp: 2, dns: 3 }, recorder: path.join(ROOT, 'src/recorder/preload.js'),
+  });
+  delete env.NODE_OPTIONS; // only the environment is checked here, without the recorder
+  const r = require('node:child_process').spawnSync(process.execPath, ['-e', 'process.stdout.write(JSON.stringify(process.env))'], { env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const seen = JSON.parse(r.stdout);
+  // Windows fixed system values (the Windows folder, cmd.exe, extensions) are allowed; nothing personal.
+  // HOMEDRIVE = drive letter of the fake home inside the run folder (may equal the real drive letter).
+  const system = new Set(['SystemRoot', 'SYSTEMROOT', 'WINDIR', 'windir', 'SystemDrive', 'SYSTEMDRIVE', 'ComSpec', 'COMSPEC', 'PATHEXT', 'LANG', 'HOMEDRIVE']);
+  for (const [k, v] of Object.entries(seen)) {
+    if (system.has(k)) continue;
+    const realValue = Object.entries(process.env).find(([rk]) => rk.toLowerCase() === k.toLowerCase());
+    assert.ok(!realValue || realValue[1] !== v, `${k} in the child equals the real value`);
+  }
+  for (const k of ['USERNAME', 'USERDOMAIN', 'LOGONSERVER', 'HOMEPATH']) {
+    if (process.platform === 'win32') assert.ok(k in seen, `${k} is set by us, not copied by Windows`);
+  }
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

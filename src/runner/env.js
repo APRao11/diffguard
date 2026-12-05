@@ -35,6 +35,11 @@ function systemBase() {
       SystemDrive: path.parse(systemRoot).root.replace(/\\$/, ''),
       ComSpec: path.join(system32, 'cmd.exe'),
       PATHEXT: '.COM;.EXE;.BAT;.CMD',
+      // Windows' process library (libuv) COPIES these from the real environment into a child's environment
+      // when they are missing. Setting neutral fake values stops the real user name/domain from leaking in.
+      USERNAME: 'canarydiff',
+      USERDOMAIN: 'CANARYDIFF',
+      LOGONSERVER: '\\\\CANARYDIFF',
     };
   }
   return { PATH: [nodeDir, '/usr/bin', '/bin'].join(':'), LANG: 'C.UTF-8' };
@@ -67,6 +72,7 @@ function buildRunEnv(o) {
     TEMP: tmp,
     TMP: tmp,
     TMPDIR: tmp,
+    ...(IS_WINDOWS ? { HOMEDRIVE: path.parse(home).root.replace(/\\$/, ''), HOMEPATH: home.slice(path.parse(home).root.length - 1) } : {}),
     // npm: cache, user config, global config and prefix inside the run folder; never online.
     npm_config_cache: path.join(npmDir, 'cache'),
     npm_config_userconfig: path.join(npmDir, 'npmrc'),

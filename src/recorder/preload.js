@@ -198,9 +198,10 @@
   const shownPath = (p) => (typeof p === 'number' ? `fd:${p}` : path.resolve(p instanceof URL ? require('node:url').fileURLToPath(p) : String(p)));
   const isOurFile = (abs) => abs === EVENTS || abs === AUDIT;
 
+  // In the npm process file activity is npm's own (cache, config): those wrappers are not installed at all.
   function wrapRead(obj, name) {
     const orig = obj[name];
-    if (typeof orig !== 'function') return;
+    if (IS_NPM || typeof orig !== 'function') return;
     obj[name] = function wrappedRead(p, ...rest) {
       if (!busy) {
         const ctx = guarded(context);
@@ -217,7 +218,7 @@
 
   function wrapWrite(obj, name) {
     const orig = obj[name];
-    if (typeof orig !== 'function') return;
+    if (IS_NPM || typeof orig !== 'function') return;
     obj[name] = function wrappedWrite(p, data, ...rest) {
       if (!busy) {
         const ctx = guarded(context);
@@ -236,7 +237,7 @@
 
   const openStreams = new Set();
   const origCreateWriteStream = fs.createWriteStream;
-  fs.createWriteStream = function createWriteStream(p, ...rest) {
+  if (!IS_NPM) fs.createWriteStream = function createWriteStream(p, ...rest) {
     const stream = origCreateWriteStream.call(this, p, ...rest);
     const ctx = busy ? null : guarded(context);
     if (fromPackage(ctx)) {
@@ -596,6 +597,7 @@
 
   // ---- Dynamic code: Function and vm (direct eval cannot be wrapped without breaking it; see ARCHITECTURE §10) ----
   function evalEvent(kind, code) {
+    if (IS_NPM || busy) return;
     const ctx = guarded(context);
     if (fromPackage(ctx)) guarded(() => emit('eval', { kind, excerpt: String(code).slice(0, 200) }, ctx));
   }
