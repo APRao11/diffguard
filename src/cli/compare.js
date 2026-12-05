@@ -91,7 +91,7 @@ async function localDemo({ positionals, opts }, io) {
   // Day 3: trace the fake secrets (M8), compare old with new (M9), write the full report (M10).
   const { buildReport } = require('../report/build');
   const full = buildReport(report, fetched.outDir, { mode: 'local-demo' });
-  const files = { report: toDisplayPath(full.files.report) };
+  const files = { report: toDisplayPath(full.files.report), html: toDisplayPath(full.files.html) };
 
   if (opts.json) io.out.write(`${JSON.stringify(full.report, null, 2)}\n`);
   else io.out.write(formatLocalDemo(full.report, runtime, files));

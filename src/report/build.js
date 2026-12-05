@@ -1,6 +1,6 @@
 'use strict';
 // M10 report generator: static report (Day 1) + tracer (M8) + differential engine (M9) → one full report
-// (ARCHITECTURE.md §5.4) with "mode": "local-demo" (or "docker" on Day 4). Writes report.json and sightings.json.
+// (ARCHITECTURE.md §5.4) with "mode": "local-demo" (or "docker" on Day 4). Writes report.json, report.html and sightings.json.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,6 +9,7 @@ const { diffAnalysis } = require('../diff');
 const { runtimeFindings, SOURCE_LABEL } = require('./runtime');
 const { countLevels, LAYER_ORDER } = require('./levels');
 const { computeVerdict } = require('./verdict');
+const { renderHtml } = require('./html');
 
 const PHASES = ['A', 'B1', 'B2', 'B3', 'B4'];
 
@@ -140,7 +141,9 @@ function buildReport(staticReport, outDir, { mode = 'local-demo' } = {}) {
   };
   const reportFile = path.join(outDir, 'report.json');
   fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
-  return { report, files: { report: reportFile, sightings: sightingsFile } };
+  const htmlFile = path.join(outDir, 'report.html');
+  fs.writeFileSync(htmlFile, renderHtml(report));
+  return { report, files: { report: reportFile, html: htmlFile, sightings: sightingsFile } };
 }
 
 module.exports = { buildReport, RUNTIME_NOT_TESTED };
