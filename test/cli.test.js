@@ -60,11 +60,15 @@ test('--json prints the report', () => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-test('without --static-only nothing runs: it explains that runtime analysis comes on Day 2', () => {
+test('without a mode nothing runs: it asks for --static-only or --mode local-demo (changed on Day 2)', () => {
   const r = run(['compare', '--local', 'fixtures/T4/old', 'fixtures/T4/new']);
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /Runtime analysis is not built yet/);
+  assert.match(r.stderr, /Choose a mode\. Nothing was run\./);
+  assert.match(r.stderr, /--mode local-demo/);
   assert.equal(r.stdout, '');
+  const d = run(['compare', '--local', 'fixtures/T4/old', 'fixtures/T4/new', '--mode', 'docker']);
+  assert.equal(d.status, 2);
+  assert.match(d.stderr, /Day 4/);
 });
 
 test('wrong usage gives exit code 2 and a helpful message', () => {

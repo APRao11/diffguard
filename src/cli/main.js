@@ -8,14 +8,17 @@ const HELP = `CanaryDiff ${version}: did the new version of a package start send
 Usage:
   canarydiff compare --local <oldFolder> <newFolder> --static-only [--out <dir>] [--json]
   canarydiff compare <package> <oldVersion> <newVersion> --static-only [--out <dir>] [--json]
+  canarydiff compare --local <oldFolder> <newFolder> --mode local-demo [--profile <p>] [--timeout <s>] [--out <dir>]
   canarydiff help | --help        canarydiff --version
 
 Options:
   --static-only        Metadata + code comparison only. Never runs package code (same as --mode static-only).
-  --mode <mode>        static-only (today). local-demo and docker come on Day 2 and Day 4.
+  --mode <mode>        static-only, or local-demo: also RUNS old and new, but only the team's own fixtures
+                       (folders inside fixtures/ with a .canarydiff-fixture marker); all traffic goes to a
+                       local fake server. Published packages are refused (docker mode comes on Day 4).
   --out <dir>          Output folder (default out/<package>-<old>-<new>).
   --json               Print the report as JSON instead of the summary.
-  --profile <p>        developer | ci | both (used from Day 2). --timeout <seconds> (used from Day 2).
+  --profile <p>        developer | ci | both (default both). --timeout <seconds>: time limit per phase.
 
 Exit codes: 0 finished, 1 error, 2 wrong usage or mode not available yet.`;
 
