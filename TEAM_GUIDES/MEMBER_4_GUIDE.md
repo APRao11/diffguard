@@ -37,6 +37,14 @@ Make the tool safe for **real** third-party packages by running them only in a s
 - Docker mode must set `CANARYDIFF_FIXTURE_RUN=1` for fixtures (decision N4) and both `HOME` and `USERPROFILE` to the fake home.
 - `npm test` = `node --test "test/**/*.test.js"`; Day 1 ended with 40/40 passing.
 
+## Notes from Day 2 (AN)
+
+- Docker mode should reuse local-demo's pieces unchanged: `src/canary`, `src/sink` (bind 127.0.0.1 inside the container), `src/recorder/preload.js` (it already diverts every connection and DNS lookup to the sink and refuses non-Node programs), `src/runner/env.js` (clean environment; on Linux it sets `HOME`, `TMPDIR`, `PATH=<node dir>:/usr/bin:/bin`) and `src/runner/harness.js` (B2–B4).
+- The safety switch is `src/runner/safety.js`: `compare <pkg> <old> <new> --mode local-demo` is refused today with "only runs in the Day 4 sandbox". Docker mode must allow published packages **only inside the image**.
+- `--mode docker` currently prints "arrives on Day 4" in `src/cli/compare.js`.
+- One fixture in local-demo mode takes about a minute on Windows (npm is slow to start); `npm test` takes about 1.5 minutes because it runs T4, T5 and T8 for real.
+- `src/runner/index.js` kills the process tree with `taskkill /T /F` on Windows and the process group on Linux (spawned `detached`).
+
 ## Key ideas (simple words)
 
 - **Container:** a throwaway mini-Linux computer. `--network none` means it has no network at all except its own loopback, so nothing can physically leave.

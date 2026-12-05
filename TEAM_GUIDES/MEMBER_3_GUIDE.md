@@ -63,6 +63,15 @@ Tested: install, load, N exported functions · profiles dev + ci
 - **Ignore our own variables:** reads of `CANARYDIFF_*` variables (fixture guard, decision N4) are not package behaviour.
 - **Static-only results per fixture** are already in the "Day 1 static-only check" column of `TESTING.md`.
 
+## Notes from Day 2 (AN)
+
+- **Logs:** `out/<run>/{old,new}-{dev,ci}/events.jsonl` and `sink.jsonl` exactly as `ARCHITECTURE.md` §5.1, plus a few **optional** extra fields (listed in §5.1 "Additions on Day 2"): `blocked: true`, `protocol: "udp"`, `env-read` name `"*"`, and `host` on `sink-tcp`. Nothing you rely on was renamed or removed.
+- **Canary lookup table:** `out/<run>/canaries.json` = `{"values": {"<fake value>": "<source id>"}, "profiles": {...}}`. `file-ssh` is registered as the first line of the fake key; `env-generic` includes the password inside `DATABASE_URL`.
+- **Ignore our own noise:** reads of `CANARYDIFF_FIXTURE_RUN` (decision N4) appear in every run that sends something; the first event of B1 is npm's `exec` of `cmd.exe /d /s /c "node install.js"` (attributed to the package whose script it is).
+- **Where to look:** T4 → `new-*/events.jsonl` type `http`, phase B1, `t4-example`/`install.js`; T5 → phase B1, `helper-utils`/`setup.js`; T6 → `fetch` (Base64 JSON), B2; T7 → two `http` events (hex halves) in B3; T8 → only `new-ci`, B2. Facts for all eight are in `TESTING.md` ("Day 2 runtime log check").
+- **HTTPS at the sink** arrives as plain HTTP (the recorder re-sends it; original port in the event). A raw TLS socket shows only the server name at the sink. Details and other gaps: `ARCHITECTURE.md` §10.
+- `run.json` has `sink.ports`; `netaudit.jsonl` proves every connection went to the sink.
+
 ## Handover to AP
 
 - The testsuite command, plus the current results table (which cases pass, and any that don't).

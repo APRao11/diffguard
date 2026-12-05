@@ -5,7 +5,7 @@
 CanaryDiff compares the old and the new version of an npm package. It looks at three layers: **metadata** (dependencies, install scripts, publisher), **code** (risky operations that are new in the update), and, from Day 2, **behaviour**: both versions run in a sealed test environment with uniquely marked fake secrets ("canaries"), and the report shows which secret left, where to, and in what disguise.
 It produces checkable evidence, never a "safe" score.
 
-> Status: Day 1 of a four-day student project. The static comparison (metadata + code) works; runtime analysis arrives on Day 2. See `PROJECT_STATUS.md`.
+> Status: Day 2 of a four-day student project. The static comparison (metadata + code) works, and local-demo mode runs our own fixtures and records raw runtime logs. Turning those logs into findings and a verdict arrives on Day 3. See `PROJECT_STATUS.md`.
 
 ## Setup (Windows, macOS or Linux)
 
@@ -45,12 +45,26 @@ Verdict (static only): REVIEW RECOMMENDED
 ```
 
 Levels: 🔴 observed leak · 🟠 observed new behaviour · 🟡 code hint (never proof) · ⚪ informational.
-Without `--static-only` the tool explains that runtime analysis is not built yet and runs nothing.
+Without a mode the tool asks you to choose one and runs nothing.
+
+## Command (Day 2): local-demo mode, our fixtures only
+
+```
+node bin/canarydiff.js compare --local fixtures/T4/old fixtures/T4/new --mode local-demo --out out/T4
+
+# Options
+--profile developer|ci|both   which test profiles to run (default both)
+--timeout <seconds>           time limit per phase
+```
+
+It runs the static comparison, then installs and runs the old and the new version (install scripts, loading, exported functions, a short wait) with fresh fake secrets, once with a developer profile and once with a CI profile. It saves raw logs: `out/T4/canaries.json` (which fake value came from where) and `out/T4/{old,new}-{dev,ci}/events.jsonl` (what the code did) and `sink.jsonl` (what reached the fake server). For T4 the fake AWS key appears in `out/T4/new-dev/sink.jsonl`, and not in the old version's logs. One case takes about a minute.
+
+**Safety of local-demo mode:** it only runs folders inside this repository's `fixtures/` folder that contain a `.canarydiff-fixture` marker, and refuses anything else (including every published package) before copying or running it. Every process gets a clean environment built from scratch (fake home, fake secrets, its own npm cache and config; none of your real environment variables, home folder, `.npmrc` or npm cache), and every connection and DNS lookup is sent to a fake server on 127.0.0.1 or blocked, never to the internet. Programs that are not Node are not started.
 
 ## Safety rules (summary of brief §13)
 
 - No real malicious package is ever downloaded or run. Fixtures T1–T8 are harmless imitations written by the team; they only "send" fake secrets to reserved test addresses (`collect.attacker.test`, `api.example.com`) and do nothing unless CanaryDiff runs them.
-- Team laptops never run unknown third-party code. Locally we use `--static-only`; real packages will run only inside a network-less container in GitHub Actions (Day 4).
+- Team laptops never run unknown third-party code. Locally we use `--static-only`, and `--mode local-demo` only for our own fixtures; real packages will run only inside a network-less container in GitHub Actions (Day 4).
 - Only fake secrets, never real passwords, tokens or keys, anywhere in this project.
 - Static mode never executes package code: published versions are fetched only with `npm view` and `npm pack --ignore-scripts`, then unpacked with `tar`; code is parsed with `acorn`, never run.
 

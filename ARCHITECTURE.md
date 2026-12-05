@@ -4,7 +4,7 @@ Root reference: `docs/PROJECT_BRIEF.md` (v1.1) plus `DECISIONS.md` (decisions ov
 This file is the **contract between the four build days**. Days 2–4 must be buildable from this file alone.
 If you change a path, command or data format below, update this file, the affected member guides and `DECISIONS.md`.
 
-Contents: 1. Pipeline · 2. Modules M1–M13 · 3. Folder layout · 4. `out/<run>/` structure · 5. Data formats (event, sighting, finding, report) · 6. Fixtures T1–T8 · 7. Command-line contract · 8. Safety rules in code · 9. Known limits of the static layer
+Contents: 1. Pipeline · 2. Modules M1–M13 · 3. Folder layout · 4. `out/<run>/` structure · 5. Data formats (event, sighting, finding, report) · 6. Fixtures T1–T8 · 7. Command-line contract · 8. Safety rules in code · 9. Known limits of the static layer · 10. Runtime layer (Day 2): how it works and its limits
 
 ---
 
@@ -80,11 +80,16 @@ out/<run>/
   static.json           M1–M3: report (section 5.4) with "mode": "static-only"                    Day 1
   canaries.json         M4: {"values": {"<fake value>": "<source id>"}, "profiles": {"dev": [...source ids], "ci": [...]}}   Day 2
   old-dev/              one run of the old version with the developer profile                     Day 2
-    home/               fake home folder (.npmrc, .ssh/id_rsa, .aws/credentials, .git-credentials)
-    project/            test project the package is installed into (phase A)
+    home/               fake home folder (.npmrc, .ssh/id_rsa, .aws/credentials, .git-credentials; ci profile: empty, brief §10.4)
+    package/            copy of out/<run>/old (the package the test project installs)              (added Day 2)
+    project/            test project the package is installed into (phase A); depends on "file:../package"
+    npm/                npm cache, user config (npm/npmrc, empty), global config, prefix — never the real ones   (added Day 2)
+    tmp/                TEMP / TMP of every process in this run                                     (added Day 2)
     events.jsonl        M6: one event per line (section 5.1)
     sink.jsonl          M7: one event per line, types sink-* (section 5.1)
-    run.json            M5: {"run":"old/dev","phases":{"A":{"ok":true,"ms":812},…},"functionsCalled":3,"errors":[]}
+    netaudit.jsonl      M6: every connection / DNS query that actually left a process (all go to the sink on 127.0.0.1)   (added Day 2)
+    output.txt          M5: stdout/stderr of every phase, for debugging                             (added Day 2)
+    run.json            M5: {"run":"old/dev","phases":{"A":{"ok":true,"ms":812},…},"functionsCalled":3,"calls":[{"name":"add","outcome":"ok"}],"errors":[],"sink":{"host":"127.0.0.1","ports":{"http":…,"tcp":…,"dns":…}}}
   old-ci/  new-dev/  new-ci/   same structure
   sightings.json        M8: array of sightings (section 5.2)                                       Day 3
   report.json           M10: full report (section 5.4)                                             Day 3
@@ -133,6 +138,14 @@ Fake secret values (canaries) may appear in logs and reports: they are fakes by 
 **Data fields** (`body`, `data`): text is stored as a UTF-8 string. Bytes that are not valid UTF-8 are stored as Base64 with an extra field `"encoding": "base64"`. Strings longer than 64 KiB are cut and get `"truncated": true`.
 Sink events have `pid: null`, `proc: "sink"`, `pkg: null`, `file: null`; `phase` is the phase the runner was in when the sink received it.
 The recorder must not log its own writes, and should not log npm's own activity (files under the npm cache, the registry) as package behaviour.
+
+**Additions on Day 2 (AN). All are optional extra fields; every field above is unchanged.**
+- `blocked: true` on an `exec` or `socket` event: the recorder stopped it (a non-Node program, a UDP packet, a named pipe). The event still shows what was attempted.
+- `socket` events for UDP have `protocol: "udp"` (TCP socket events have no `protocol` field) and are always `blocked`.
+- `env-read` with `name: "*"`: the code listed all variables (for example `JSON.stringify(process.env)`). Identical reads (same name, package, file, phase) are logged once per process.
+- `sink-tcp` has an extra `host`: the original destination (from the recorder's first line for plain sockets, or the TLS server name), or `null`. For TLS connections `data` is `""`: the sink cannot decrypt; the content is in the recorder's `socket` event.
+- `exec` events from npm starting an install script have `pkg` = the package whose script it is (npm's `npm_package_name`) and `file: "package.json"`.
+- Events caused by CanaryDiff itself (the B2–B4 harness, Node's module loader, npm's own files) are not logged. Reads of `CANARYDIFF_FIXTURE_RUN` by fixtures **are** logged (decision N4); M9 must ignore `CANARYDIFF_*` names.
 
 Example (`out/t4-example-1.0.0-1.0.1/new-dev/events.jsonl`):
 ```json
@@ -281,7 +294,7 @@ Every case is `fixtures/Tn/` with `old/` and `new/` package folders (`tn-example
 ```
 node bin/canarydiff.js compare --local <oldFolder> <newFolder> --static-only [--out <dir>] [--json]   Day 1
 node bin/canarydiff.js compare <package> <oldVersion> <newVersion> --static-only [--out <dir>] [--json]   Day 1
-node bin/canarydiff.js compare --local <old> <new> --mode local-demo [--profile developer|ci|both] [--out <dir>]   Day 2
+node bin/canarydiff.js compare --local <old> <new> --mode local-demo [--profile developer|ci|both] [--timeout <s>] [--out <dir>] [--json]   Day 2
 node bin/canarydiff.js testsuite                                                                        Day 3
 node bin/canarydiff.js lockfile <old-lock> <new-lock>                                                   optional
 ```
@@ -289,7 +302,8 @@ node bin/canarydiff.js lockfile <old-lock> <new-lock>                           
 - `--static-only` is the same as `--mode static-only`. It never runs package code and is safe anywhere.
 - `--json` prints the report JSON to standard output instead of the summary. The file is written either way.
 - `--profile` (default `both`) and `--timeout <seconds>` are parsed today and used from Day 2. Profile ids in data are `dev` and `ci`.
-- Any mode other than `static-only` prints that runtime analysis is not built yet and exits with code 2, until Day 2 adds it.
+- Since Day 2: `--mode local-demo` runs static + runtime for **our fixtures only** (section 8) and writes the files of section 4; the terminal shows the static findings and, per run, the phases (✔ ok, ✖ failed, ⏱ time limit) and the number of events / sink entries. No runtime findings or runtime verdict yet (Day 3). `--json` prints `{"static": <report>, "runtime": {"canariesFile", "limits", "runs": [...]}}`.
+- No mode given: prints "Choose a mode. Nothing was run." and exits 2. `--mode docker`: "arrives on Day 4", exit 2. `compare <package> <old> <new> --mode local-demo`: refused before anything is downloaded, exit 2.
 - Exit codes: `0` finished (whatever the verdict), `1` error, `2` wrong usage or mode not available.
 
 ## 8. Safety rules in code
@@ -307,3 +321,31 @@ node bin/canarydiff.js lockfile <old-lock> <new-lock>                           
 - Install scripts of new **registry** dependencies are looked up with `npm view` when comparing published versions; for local folders only `file:` dependencies can be inspected. Bundled dependencies inside a tarball's `node_modules` are not inspected.
 - `prepare` scripts are not treated as install scripts (npm does not run them when installing a published package).
 - Counting is per file and per operation. Renaming a file makes its operations look new, and hidden code (T6) can avoid most rules: findings are hints, never proof.
+
+## 10. Runtime layer (Day 2): how it works and its limits
+
+**Files.** M4 `src/canary/index.js` · M5 `src/runner/index.js` (runs), `src/runner/env.js` (clean environment), `src/runner/harness.js` (phases B2–B4), `src/runner/safety.js` (safety switch) · M6 `src/recorder/preload.js` (+ `src/recorder/format.js`, shared data-field rules) · M7 `src/sink/index.js`.
+
+**Canaries (M4).** A fresh set per analysis (`crypto.randomBytes`), the same set for old/new and dev/ci. 11 values: `env-aws` (key id `AKIA…` + secret), `env-gh` (`ghp_…`), `env-npm` (`npm_…`), `env-generic` (`API_KEY` `sk_live_…`, and the password inside `DATABASE_URL`), `file-npmrc` (`npm_…` in `home/.npmrc`), `file-ssh` (the first key line in `home/.ssh/id_rsa`), `file-aws` (key id + secret in `home/.aws/credentials`), `file-git` (`ghp_…` in `home/.git-credentials`). `canaries.json` maps each value to its source id.
+
+**Clean environment (M5).** Built from scratch, never copied from the user: only `PATH` (Node's folder + Windows `System32`), `SystemRoot`/`WINDIR`/`SystemDrive`/`ComSpec`/`PATHEXT`, neutral `USERNAME=canarydiff`, `USERDOMAIN`/`LOGONSERVER=CANARYDIFF` (Windows would otherwise copy the real ones into every child), the fake home in `HOME`/`USERPROFILE`/`HOMEDRIVE`/`HOMEPATH`, `APPDATA`/`LOCALAPPDATA` inside it, `TEMP`/`TMP` = `tmp/`, npm settings (`npm_config_cache`, `_userconfig`, `_globalconfig`, `_prefix` inside `npm/`, `offline`, no audit/fund/update check), the fake secrets, `CANARYDIFF_FIXTURE_RUN=1` (N4, child processes only), `CI=true` + `GITHUB_ACTIONS=true` in the ci profile, and the recorder settings (`NODE_OPTIONS=--require "<path with forward slashes>"`, quoted so paths with spaces work; `CANARYDIFF_RUN`, `_PHASE`, `_EVENTS`, `_AUDIT`, `_SINK`).
+
+**Phases (M5).** npm is started as `node <npm-cli.js>` (no shell).
+- A: `npm install --ignore-scripts --offline --install-links` in `project/` (the package is copied into `node_modules`, `file:` dependencies such as T5's `helper-utils` too). Nothing is downloaded.
+- B1: `npm rebuild --foreground-scripts --ignore-scripts=false --offline`: scripts are switched on only here, only for the test project; npm runs them in dependency order. (The guide's fallback, running lifecycle scripts by hand, was not needed.)
+- B2–B4: `node src/runner/harness.js <name>`: B2 `require`s the package and waits 1 s; B3 calls every exported function with `('canarydiff-test', 1, {})`, at most 3 s each; B4 waits 2 s. The harness reports phase changes over IPC so the sink knows the phase.
+- Time limits: A 60 s, B1 60 s, B2–B4 together 30 s (`--timeout <s>` replaces A/B1 and the B3 limit). On a time limit the whole process tree is killed (`taskkill /T /F /PID` on Windows, the process group elsewhere).
+
+**Recorder (M6) — fail closed.** Loaded into every Node process (npm, install scripts, harness). `http`/`https` `request`/`get` and `fetch` are logged with the plain-text body (captured inside Node, before encryption) and then re-sent **as plain HTTP** to the sink, with the original host in the `Host` header and the original port/phase/protocol in `x-canarydiff-*` headers (removed by the sink). Every other TCP connection (`net`, `tls`, anything else) is diverted to the sink's TCP port. `dns.lookup` and all `resolve*` calls are answered via the sink's DNS server; nobody can point a resolver elsewhere. UDP, named pipes and non-Node programs are logged and refused. `netaudit.jsonl` lists every connection/query that left a process; the tests check that all go to 127.0.0.1 and this run's sink ports.
+
+**Sink (M7).** One per run, bound to `127.0.0.1` only, on random free ports: HTTP (answers `200 {"ok":true}`), raw TCP (answers `OK`; logs TLS server names only), DNS over UDP (every A question → 127.0.0.1).
+
+**Known gaps / limitations (record honestly; brief §18 limitations 2, 6, 7):**
+- **Direct `eval` is not recorded.** Wrapping the global `eval` would turn direct eval into indirect eval and break code that uses local variables (for example `eval("require('https')")`). `Function` (also via `.constructor`) and `vm` are recorded; `AsyncFunction`/`GeneratorFunction` constructors are not.
+- **HTTPS content at the sink:** the sink cannot decrypt TLS (no certificate), so HTTPS requests reach it re-sent as plain HTTP; a raw `tls.connect` shows only the server name at the sink (its content is in the recorder's `socket` event).
+- **DNS events only for explicit lookups.** HTTP/fetch/socket destinations are diverted before name resolution, so their host name is in the `http`/`fetch`/`socket` event, not in a `dns` event.
+- **Not hooked:** worker threads (not tested whether the preload runs there), native addons and `process.binding` (brief limitation 2), file descriptors written with `fs.write`/`fs.writeSync`, `fs.open`+read. Non-Node programs are refused rather than observed: a package that needs `sh`/`curl` to work will fail in local-demo mode, and that difference shows as a failed phase.
+- **B3 is best effort** (limitation 6): dummy arguments may not reach the harmful path. Only top-level exported functions are called.
+- **Timing:** delayed code that waits longer than B4 (2 s) is missed; behaviour that depends on dates, machines or user activity is not triggered (limitation 1). npm itself takes ~4–6 s per call on Windows, so one fixture takes about one minute (4 runs).
+- **Concurrent writers:** several processes append to the same `events.jsonl`; each event is one small append, but lines from different processes may interleave in time order only roughly (use `t`).
+- **Sandbox detection** (limitation 7): a package could notice `CANARYDIFF_*` variables, the fake user name, or that every host resolves to 127.0.0.1.
