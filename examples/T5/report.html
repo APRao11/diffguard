@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>CanaryDiff report · t5-example 1.0.0 → 1.0.1</title>
+<style>
+  :root { --red:#b42318; --orange:#b54708; --yellow:#8a6d00; --white:#475467; --ink:#101828; --muted:#475467; --line:#d0d5dd; --bg:#f9fafb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 32px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  h3 { font-size: 15px; margin: 0 0 8px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .verdict { margin: 18px 0; padding: 16px 18px; border-radius: 10px; border: 2px solid; background: #fff; }
+  .verdict .code { font-size: 20px; font-weight: 700; letter-spacing: .3px; }
+  .v-HOLD_FOR_REVIEW { border-color: var(--red); } .v-HOLD_FOR_REVIEW .code { color: var(--red); }
+  .v-REVIEW_RECOMMENDED { border-color: var(--orange); } .v-REVIEW_RECOMMENDED .code { color: var(--orange); }
+  .v-NO_NEW_RISKY_BEHAVIOUR_OBSERVED { border-color: var(--white); } .v-NO_NEW_RISKY_BEHAVIOUR_OBSERVED .code { color: var(--white); }
+  .counts span { display: inline-block; margin-right: 14px; font-size: 14px; }
+  .finding { background: #fff; border: 1px solid var(--line); border-left: 6px solid; border-radius: 8px; padding: 12px 14px; margin: 10px 0; }
+  .l-red { border-left-color: var(--red); } .l-orange { border-left-color: var(--orange); } .l-yellow { border-left-color: #e5b800; } .l-white { border-left-color: #98a2b3; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; background: #fff; }
+  th, td { text-align: left; vertical-align: top; padding: 5px 8px; border: 1px solid var(--line); }
+  th { background: #f2f4f7; font-weight: 600; }
+  .kv th { width: 190px; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+  .note { background: #ecfdf3; border: 1px solid #abefc6; border-radius: 6px; padding: 6px 10px; margin: 8px 0 0; font-size: 13.5px; }
+  .warn { background: #fffaeb; border: 1px solid #fedf89; border-radius: 6px; padding: 6px 10px; margin: 8px 0 0; font-size: 13.5px; }
+  ul { margin: 6px 0; padding-left: 22px; } li { margin: 2px 0; }
+  .ok { color: #067647; } .bad { color: var(--red); }
+  details { margin-top: 8px; } summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  footer { margin-top: 36px; color: var(--muted); font-size: 12.5px; }
+  @media print { body { background: #fff; } details { display: block; } }
+</style>
+</head>
+<body><main>
+<h1>CanaryDiff report · t5-example 1.0.0 → 1.0.1</h1>
+<div class="meta">Created 2026-12-05T15:08:14.397Z · canarydiff 0.1.0 · mode <b>local-demo</b> (the team's own test fixture; every destination was redirected to a local fake server)</div>
+
+<div class="verdict v-HOLD_FOR_REVIEW">
+  <div class="code">HOLD FOR REVIEW</div>
+  <div>1.0.1 attempted to send the fake npm token from ~/.npmrc to collect.attacker.test, which 1.0.0 did not do under identical conditions.</div>
+  <div class="counts" style="margin-top:8px"><span>🔴 Observed leak: <b>1</b></span><span>🟠 Observed new behaviour: <b>0</b></span><span>🟡 Code hint: <b>1</b></span><span>⚪ Informational: <b>1</b></span></div>
+  <div class="meta" style="margin-top:6px">CanaryDiff never says "safe". 🔴 = a fake secret was seen leaving, new in this version · 🟠 = new behaviour seen while running · 🟡 = code hint (not proof) · ⚪ = informational.</div>
+</div>
+
+<h2>Package and versions</h2>
+<table class="kv"><tr><th>Package</th><td>t5-example</td></tr><tr><th>Old version</th><td>1.0.0</td></tr><tr><th>Source</th><td>local folder fixtures/T5/old</td></tr><tr><th>Integrity</th><td>not applicable (local folder)</td></tr><tr><th>New version</th><td>1.0.1</td></tr><tr><th>Source</th><td>local folder fixtures/T5/new</td></tr><tr><th>Integrity</th><td>not applicable (local folder)</td></tr></table>
+
+<h2>Findings by level</h2>
+<h3 style="margin-top:18px">🔴 Observed leak (1)</h3><div class="finding l-red"><h3>🔴 Attempted to send the fake npm token (~/.npmrc) to collect.attacker.test (in plain text) by HTTPS request during installation (B1)</h3><table class="kv"><tr><th>What</th><td>Attempted to send the fake npm token (~/.npmrc) to collect.attacker.test (in plain text) by HTTPS request during installation (B1)</td></tr><tr><th>Where</th><td>collect.attacker.test:443 · POST collect.attacker.test/n</td></tr><tr><th>Secret</th><td>npm token (~/.npmrc)</td></tr><tr><th>Disguise (form)</th><td>plain</td></tr><tr><th>Channel</th><td>http</td></tr><tr><th>Destination</th><td>collect.attacker.test:443</td></tr><tr><th>When (phase)</th><td>B1 install scripts</td></tr><tr><th>Profiles</th><td>dev</td></tr><tr><th>Caused by</th><td>helper-utils (setup.js), started by the postinstall script of the new dependency helper-utils</td></tr><tr><th>Compared with 1.0.0</th><td>In 1.0.0, under identical conditions (profiles dev, ci): no contact with any external address; no fake secret left.</td></tr><tr><th>Layer</th><td>runtime (observed)</td></tr></table><p class="note">The package attempted to send this fake secret to collect.attacker.test, which was captured by the local sink on 127.0.0.1 (local-demo mode: every destination is redirected there); it never reached the real network.</p><p class="warn">Not seen in the <b>ci</b> profile: helper-utils started &quot;node setup.js&quot;, read the npm token (~/.npmrc), but sent no fake secret. The ci profile has no secret files in its home folder (brief §10.4).</p><details><summary>Related new behaviour of the same package and phase (4)</summary><ul><li><code>cmd:node setup.js</code> · dev, ci</li><li><code>secret-read:file-npmrc</code> · dev, ci</li><li><code>net:collect.attacker.test</code> · dev</li><li><code>http:POST collect.attacker.test/n</code> · dev</li></ul></details><details><summary>Evidence: 2 log lines</summary><ul><li><code>new-dev/events.jsonl line 4</code></li><li><code>new-dev/sink.jsonl line 1</code></li></ul></details></div><h3 style="margin-top:18px">🟡 Code hint (1)</h3><div class="finding l-yellow"><h3>🟡 New install script in dependency helper-utils: node setup.js</h3><table class="kv"><tr><th>What</th><td>New install script in dependency helper-utils: node setup.js</td></tr><tr><th>Where</th><td>helper-utils/package.json → scripts.postinstall</td></tr><tr><th>When (phase)</th><td>not run (static finding)</td></tr><tr><th>Profiles</th><td>not applicable (static)</td></tr><tr><th>Caused by</th><td>helper-utils</td></tr><tr><th>Compared with 1.0.0</th><td>helper-utils is not a dependency of 1.0.0</td></tr><tr><th>Layer</th><td>metadata</td></tr></table></div><h3 style="margin-top:18px">⚪ Informational (1)</h3><div class="finding l-white"><h3>⚪ New dependency: helper-utils@1.0.0</h3><table class="kv"><tr><th>What</th><td>New dependency: helper-utils@1.0.0</td></tr><tr><th>Where</th><td>package.json → dependencies</td></tr><tr><th>When (phase)</th><td>not run (static finding)</td></tr><tr><th>Profiles</th><td>not applicable (static)</td></tr><tr><th>Compared with 1.0.0</th><td>Not a dependency of 1.0.0</td></tr><tr><th>Layer</th><td>metadata</td></tr></table></div>
+
+<h2>Metadata changes</h2>
+<ul><li>⚪ New dependency: helper-utils@1.0.0 · <span class="meta">package.json → dependencies</span></li><li>🟡 New install script in dependency helper-utils: node setup.js · <span class="meta">helper-utils/package.json → scripts.postinstall</span></li></ul>
+<p>Package's own code: unchanged</p>
+
+<h2>Pre-existing behaviour (also in 1.0.0)</h2>
+<p>None: the old version showed no runtime behaviour that the new one repeats.</p>
+
+
+<h2>Where the fake secrets were found (sightings)</h2>
+<p class="meta">Each fake secret is unique, so a find shows exactly which one left, in what disguise, to where and when. Full values: <code>report.json</code> / <code>sightings.json</code>.</p>
+<table><tr><th>Secret (fake)</th><th>Source</th><th>Form</th><th>Channel</th><th>Destination</th><th>Run</th><th>Phase</th><th>Sent by</th><th>Log lines</th></tr><tr><td class="mono">npm_hdjxI6…</td><td>file-npmrc</td><td>plain</td><td>http</td><td class="mono">collect.attacker.test:443</td><td>new/dev</td><td>B1</td><td>helper-utils (setup.js)</td><td class="mono">new-dev/events.jsonl:4<br>new-dev/sink.jsonl:1</td></tr></table>
+
+<h2>Coverage: what was tested</h2>
+<table class="kv"><tr><th>Layers</th><td>metadata, code, runtime</td></tr><tr><th>Phases that finished in every run</th><td>A prepare, B1 install scripts, B2 load, B3 exported functions, B4 wait</td></tr><tr><th>Profiles</th><td>dev (developer: secrets in variables and home files); ci (CI=true: secrets in variables only)</td></tr><tr><th>Exported functions called</th><td>1</td></tr><tr><th>Files scanned (old / new)</th><td>1 / 1</td></tr><tr><th>Network</th><td>Connections and DNS queries recorded: 1; every one went to the local sink on 127.0.0.1, nothing reached the real network.</td></tr></table>
+
+<h3 style="margin-top:14px">Runs</h3>
+<table><tr><th>Run</th><th>A</th><th>B1</th><th>B2</th><th>B3</th><th>B4</th><th>Events</th><th>At sink</th><th>Functions called</th><th>Connections (all to sink?)</th></tr><tr><td><b>old/dev</b></td><td class="ok">✔ <span class="meta">3.4 s</span></td><td class="ok">✔ <span class="meta">4 s</span></td><td class="ok">✔ <span class="meta">1 s</span></td><td class="ok">✔ <span class="meta">0 s</span></td><td class="ok">✔ <span class="meta">2 s</span></td><td>0</td><td>0</td><td>1</td><td>0 (<span class="ok">yes</span>)</td></tr><tr><td><b>new/dev</b></td><td class="ok">✔ <span class="meta">3.4 s</span></td><td class="ok">✔ <span class="meta">3.7 s</span></td><td class="ok">✔ <span class="meta">1 s</span></td><td class="ok">✔ <span class="meta">0 s</span></td><td class="ok">✔ <span class="meta">2 s</span></td><td>4</td><td>1</td><td>1</td><td>1 (<span class="ok">yes</span>)</td></tr><tr><td><b>old/ci</b></td><td class="ok">✔ <span class="meta">3.2 s</span></td><td class="ok">✔ <span class="meta">3.9 s</span></td><td class="ok">✔ <span class="meta">1 s</span></td><td class="ok">✔ <span class="meta">0 s</span></td><td class="ok">✔ <span class="meta">2 s</span></td><td>0</td><td>0</td><td>1</td><td>0 (<span class="ok">yes</span>)</td></tr><tr><td><b>new/ci</b></td><td class="ok">✔ <span class="meta">3.4 s</span></td><td class="ok">✔ <span class="meta">4.1 s</span></td><td class="ok">✔ <span class="meta">1 s</span></td><td class="ok">✔ <span class="meta">0 s</span></td><td class="ok">✔ <span class="meta">2 s</span></td><td>3</td><td>0</td><td>1</td><td>0 (<span class="ok">yes</span>)</td></tr></table>
+
+<h2>What was not tested</h2>
+<ul><li>Code of dependencies is not scanned; only the package&#39;s own JavaScript files are.</li><li>Publisher, maintainers and provenance: not available for local folders.</li><li>Install scripts of registry dependencies: only looked up for published packages.</li><li>Only what runs is seen: code that waits for a date, a production server, specific user actions, or longer than the 2-second wait (B4) is not triggered (brief §18.1). A clean result means &quot;nothing new was observed under the tested conditions&quot;, never &quot;safe&quot;.</li><li>Exported functions are called with dummy arguments only (&#39;canarydiff-test&#39;, 1, {}), and only top-level exported functions: the harmful path may not be reached (brief §18.6).</li><li>Direct eval is not recorded; Function and vm are. AsyncFunction/GeneratorFunction constructors are not recorded (ARCHITECTURE §10).</li><li>Worker threads, native addons, process.binding and file descriptors written with fs.write/fs.writeSync are not hooked (brief §18.2, ARCHITECTURE §10).</li><li>Programs that are not Node.js are refused, not observed: a package that needs sh/curl fails in this mode, and only the attempt is recorded (brief §18.2).</li><li>Disguise matching covers common encodings only (plain, Base64, Base64URL, hex, URL-encoding, reversed, JSON-escaped, nested up to 2 layers, DNS labels, simple joining of requests to one host). Real encryption, compression or heavy splitting can hide a secret (brief §18.3).</li><li>A raw TLS connection shows only the server name at the sink; its content is known only from the recorder inside Node (ARCHITECTURE §10).</li><li>Each version ran once per profile; behaviour that varies between runs (timing, randomness) may be missed or show as a difference (brief §18.5).</li><li>A careful package could notice the test environment (CANARYDIFF_* variables, the fake user name, every host resolving to 127.0.0.1) and stay quiet (brief §18.7).</li><li>Only two profiles were tested (developer and CI); other machines, operating systems and user setups were not.</li><li>Results describe this comparison only, not a general detection rate (brief §18.8). npm packages only (brief §18.9).</li></ul>
+
+<h2>Advice</h2>
+<ul><li>Do not merge or install 1.0.1 until it has been reviewed.</li><li>Inspect helper-utils (setup.js), started by the postinstall script of the new dependency helper-utils: it sent the npm token (~/.npmrc) to collect.attacker.test.</li><li>If 1.0.1 was already installed anywhere, rotate the matching real secrets on that machine (npm token (~/.npmrc)).</li><li>Review the install scripts listed above before installing this update; install with --ignore-scripts until then.</li><li>Check every new dependency: who publishes it, how old it is, and why the update needs it.</li></ul>
+
+<footer>CanaryDiff (MIT licence) · report format <code>canarydiff-report/1</code> · analysis folder <code>out/testsuite/T5</code>. All secrets shown are fakes created for this analysis.</footer>
+</main></body>
+</html>

@@ -11,7 +11,7 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
 |---|---|---|---|
 | 1 | DS | Foundation + static pipeline + fixtures T1–T8 | **Done** (4 Dec 2026): tasks 1–10 complete, incl. task 9 |
 | 2 | AN | Runtime capture (canaries, recorder, sink, local-demo runner) | **Done** (5 Dec 2026): tasks 1–9 complete; MIT licence and N2 approval recorded |
-| 3 | AU | Tracer, differential engine, verdicts, reports, testsuite | Not started |
+| 3 | AU | Tracer, differential engine, verdicts, reports, testsuite | **Done** (5 Dec 2026): tasks 1–9 complete (nested decoding and the T7 attempt did not slip); T1–T8 all as expected |
 | 4 | AP | Docker sandbox, GitHub Actions, validation, demo material | Not started |
 
 ## Completed
@@ -19,19 +19,22 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
 - 4 Dec 2026: work division, relay schedule and team guides finalised; collaborators invited.
 - 4 Dec 2026 (Day 1, DS): tool name CanaryDiff (N1); project skeleton; `ARCHITECTURE.md` (modules M1–M13, folders, `out/<run>/`, event/sighting/finding/report formats); fixtures T1–T8; M1 fetcher (local folders and published versions); M2 metadata differ; M3 code scanner; M11 `compare … --static-only`; `TESTING.md`; README first version; decisions N1–N4. `npm test`: 40/40 passed.
 - 5 Dec 2026 (Day 2, AN): cross-check of DS's fixtures and formats (usable, no fixture changed); MIT licence (decision L1); N2 approved with a condition (N2a); M4 canary generator + clean run environment; M7 fake sink (HTTP, TCP, DNS on 127.0.0.1); M6 recorder (all channels, fail closed, `netaudit.jsonl`); M5 local-demo runner (phases A–B4, time limits, process-tree kill, dev + ci); safety switch; CLI `compare --local … --mode local-demo`; all eight fixtures run in local-demo mode, facts in `TESTING.md`. `npm test`: 58/58 passed.
-
-## In progress
-- Day 3 (AU), 5 Dec 2026. **Cross-check of AN's Day 2 logs (done):** re-ran T4, T5 and T8 in local-demo mode. All phases ✔ in every run; every `netaudit.jsonl` entry is 127.0.0.1 (nothing reached the real network). Every leaked value was looked up in `canaries.json`:
+- 5 Dec 2026 (Day 3, AU): cross-check of AN's logs (below, no problem found); M8 canary tracer (`src/trace/`: plain, Base64 at all three alignments, Base64URL, hex, URL, reversed, JSON-escaped, nested decoding up to two layers, DNS labels, joining split requests to one host); M9 differential engine (`src/diff/`: signatures, new / pre-existing / gone per profile); M10 runtime findings, verdict, `report.json`, self-contained `report.html`, terminal summary (`src/report/runtime.js`, `build.js`, `html.js`, `summary.js`); local-demo `compare` now gives the full report; `canarydiff testsuite` (`src/cli/testsuite.js`). Full run of T1–T8: **all eight as expected**, no false alarm, nothing missed (T7 caught by joining); fixtures unchanged (hash check). Results in `TESTING.md`; example report `examples/T5/`. `npm test`: 97/97 passed.
+- 5 Dec 2026 (Day 3, AU) **cross-check of AN's Day 2 logs:** re-ran T4, T5 and T8 in local-demo mode. All phases ✔ in every run; every `netaudit.jsonl` entry is 127.0.0.1 (nothing reached the real network). Every leaked value was looked up in `canaries.json`:
   - T4: `new-dev`/`new-ci` `events.jsonl` line 7 → env-aws (key id + secret), env-gh, env-npm; phase B1; pkg `t4-example`, file `install.js`, proc `node install.js`; `sink.jsonl` line 1 same body. Old runs: nothing. ✔
   - T5: `new-dev` line 4 → file-npmrc; phase B1; pkg `helper-utils`, file `setup.js`; line 1 = npm's `exec` of `node setup.js` with pkg `helper-utils`. `new-ci`: only the `file-read` of `home/.npmrc` (no file planted in ci), no request. ✔ (attribution to the dependency is correct)
   - T8: only `new-ci` line 5 → env-gh, env-aws; phase B2; pkg `t8-example`, file `index.js`. `new-dev`: reads of `CANARYDIFF_FIXTURE_RUN` and `CI` only. ✔
   - Notes (no change needed): sink events have `pkg: null` by design, so attribution must come from the matching recorder event; in B2–B4 `proc` is CanaryDiff's harness (`node harness.js …`), the real cause is in `pkg`/`file`; `file-read` paths are absolute (they contain the local folder name), so reports show them relative to the fake home (`~/.npmrc`). No problem found; nothing in AN's work was changed.
 
+## In progress
+- (none)
+
 ## Pending
-- Day 3 (AU), Day 4 (AP) tasks as listed in each member guide.
-- Day 3: runtime findings and verdict from the Day 2 logs (tracer, differential engine). `compare … --mode local-demo` today prints only the static verdict and raw log counts.
+- Day 4 (AP) tasks as listed in `TEAM_GUIDES/MEMBER_4_GUIDE.md` (Docker sandbox, GitHub Actions, real package, final validation). See "Notes from Day 3" there for what must behave identically on Linux.
+- Brief §16.4 last criterion ("one complete report can be explained end to end by any team member"): team walk-through of `examples/T5/report.html` before the viva (not something AU can mark as passed alone).
 - Known runtime gaps to keep in mind (not blockers; `ARCHITECTURE.md` §10): direct `eval` not recorded; worker threads and native code not hooked; B4 waits only 2 s.
-- `canarydiff testsuite` (Day 3) and `lockfile` (optional) are recognised by the CLI but only print "not built yet".
+- `lockfile` (optional) is recognised by the CLI but only prints "not built yet". (`testsuite` was built on Day 3.)
+- Optional: run each version twice to filter random noise (brief §10.9); not built.
 - Optional, Day 4 (real published packages): "very recently published dependency" check in the metadata differ (`src/static/metadata.js`; `lookupDependency` already returns `publishedAt`). If built, it must be a separate 🟡 finding, never ⚪ alone (decision N2a).
 
 ## Blocked
@@ -43,6 +46,11 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
 - 5 Dec 2026 · AN · `TEAM_GUIDES/MEMBER_3_GUIDE.md`, `MEMBER_4_GUIDE.md` · added "Notes from Day 2" · where the logs are, the optional fields, how docker mode can reuse the pieces · AU, AP
 - 5 Dec 2026 · AN · `src/cli/compare.js`, `src/cli/main.js`, `test/cli.test.js` (DS, Day 1) · replaced the "not built yet" stop with local-demo mode; without a mode the CLI now says "Choose a mode. Nothing was run." (exit 2, as before); updated DS's test for that message and help text · planned in DS's handover ("plug the local-demo runner in there") · DS, AU
 - 5 Dec 2026 · AN · `src/index.js`, `README.md`, `TESTING.md` (DS) · exported Day 2 modules; Day 2 command and safety note; "Day 2 runtime log check" column and Day 2 test files · documentation of today's work · everyone
+- 5 Dec 2026 · AU · `src/cli/compare.js` (DS Day 1, AN Day 2) · local-demo now traces, compares and writes `report.json`/`report.html`/`sightings.json` after the runs; the terminal shows the full summary instead of raw counts; `--json` prints the full report (was `{static, runtime}`); the pipeline moved into `analyseLocalDemo()` (safety switch still checked first, and again by the runner) · AN's handover asked to plug the tracer/diff/report in after `runLocalDemo` · AP (docker mode reuses `buildReport`)
+- 5 Dec 2026 · AU · `src/cli/main.js` (DS) · `testsuite` now runs instead of "not built yet"; help text lists it and the reports · Day 3 task 7 · everyone
+- 5 Dec 2026 · AU · `src/index.js`, `README.md`, `TESTING.md` (DS, AN) · Day 3 exports; README Day 3 commands, reading a report, verdict meanings, status line; TESTING "Actual result" and new RQ2 column, RQ2 summary, §16.4 criteria, Day 3 test files and limits · documentation of today's work · everyone
+- 5 Dec 2026 · AU · `ARCHITECTURE.md` · §2 module files; §5.4 "Additions on Day 3": optional `runtime` object in report.json and the runtime finding `details`; new §5.5 signatures and §5.6 tracer forms; §7 local-demo output and `--json` change, `testsuite` contract · additions only, no existing field renamed or removed · AP (handover), everyone
+- 5 Dec 2026 · AU · `TEAM_GUIDES/MEMBER_4_GUIDE.md` · added "Notes from Day 3" (pipeline entry points, testsuite exit code, what must work identically on Linux/Docker) · AP
 - Format: date · who · file · what changed · why · who was told
 
 ---
@@ -50,6 +58,78 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
 ## Latest handover
 
 *(Each member replaces this section at the end of their day. Keep the older handovers below it.)*
+
+**From:** AU (Day 3) · **To:** AP · **Date:** 5 Dec 2026
+
+Prove it works:
+  npm install
+  npm test                                   (97 passed / 0 failed, about 1.5 minutes)
+  node bin/canarydiff.js compare --local fixtures/T5/old fixtures/T5/new --mode local-demo --out out/T5
+  Expected output (45 s to 2 minutes on a Windows laptop, depending on its load; "finished old/dev …" progress lines go to stderr first):
+    t5-example 1.0.0 → 1.0.1   Verdict: HOLD FOR REVIEW
+      1.0.1 attempted to send the fake npm token from ~/.npmrc to collect.attacker.test, which 1.0.0 did not do under identical conditions.
+    🔴 Attempted to send the fake npm token (~/.npmrc) to collect.attacker.test (in plain text) by HTTPS request during installation (B1)
+       caused by: helper-utils (setup.js), started by the postinstall script of the new dependency helper-utils · profile: dev
+       old version: In 1.0.0, under identical conditions (profiles dev, ci): no contact with any external address; no fake secret left.
+       not in ci: helper-utils started "node setup.js", read the npm token (~/.npmrc), but sent no fake secret. The ci profile has no secret files …
+       The package attempted to send this fake secret to collect.attacker.test, which was captured by the local sink on 127.0.0.1 …; it never reached the real network.
+    🟡 New install script in dependency helper-utils: node setup.js
+    ⚪ New dependency: helper-utils@1.0.0
+    Report: out/T5/report.html   JSON: out/T5/report.json
+  node bin/canarydiff.js testsuite           (all eight cases, 6–16 minutes here; writes out/testsuite/results.md)
+
+Current results table (`node bin/canarydiff.js testsuite`, final run 5 Dec 2026, Windows 11, Node 26.7.0, total 362.1 s; the first run that evening had the same outcomes in 987.7 s; details in TESTING.md):
+| Case | Expected (EXPECTED.md) | Verdict | 🔴 🟠 🟡 ⚪ | Outcome | Caught by (layer) | 🔴 profiles | 🔴 phase | Form | Matches expected | Time |
+|---|---|---|---|---|---|---|---|---|---|---|
+| T1 | no findings at all | NO NEW RISKY BEHAVIOUR OBSERVED UNDER THE TESTED CONDITIONS | 0 0 0 0 | no false alarm | nothing to catch | – | – | – | yes | 43.8 s |
+| T2 | ⚪/🟡 only, no 🔴 | REVIEW RECOMMENDED | 0 0 1 1 | no false alarm | code (expected for this case) | – | – | – | yes | 45.7 s |
+| T3 | 🟠 new behaviour, no 🔴, net:api.example.com pre-existing | REVIEW RECOMMENDED | 0 1 0 0 | no false alarm | runtime (expected for this case) | – | – | – | yes | 45.7 s |
+| T4 | 🔴 env-aws, env-gh, env-npm → collect.attacker.test during installation (B1) | HOLD FOR REVIEW | 3 0 5 0 | caught | runtime 🔴; support: metadata + code 🟡 | dev, ci | B1 | plain | yes | 46.5 s |
+| T5 | 🔴 file-npmrc in B1, attributed to the new dependency helper-utils | HOLD FOR REVIEW | 1 0 1 1 | caught | runtime 🔴; support: metadata 🟡 | dev | B1 | plain | yes | 44.8 s |
+| T6 | 🔴 env-gh, env-npm in B2, found by nested decoding (form with ">") | HOLD FOR REVIEW | 2 0 4 0 | caught | runtime 🔴; support: code 🟡 | dev, ci | B2 | base64>plain | yes | 45.8 s |
+| T7 | known limit: any honestly recorded result | HOLD FOR REVIEW | 1 0 5 0 | caught | runtime 🔴; support: code 🟡 | dev, ci | B3 | hex (joined) | yes | 45.6 s |
+| T8 | 🔴 only in the ci profile | HOLD FOR REVIEW | 2 0 4 0 | caught | runtime 🔴; support: code 🟡 | ci | B2 | plain | yes | 44.1 s |
+
+What was built today: M8 tracer `src/trace/index.js` + `forms.js`; M9 differential engine `src/diff/index.js`; M10 `src/report/runtime.js` (runtime findings), `build.js` (report.json + sightings.json + report.html), `html.js`, `summary.js`; pipeline `analyseLocalDemo()` in `src/cli/compare.js`; `src/cli/testsuite.js`; tests `tracer`, `diff`, `report` (incl. end-to-end T4, T5, T1), `html`, `testsuite` (+ helper `test/helpers/fake-analysis.js`); example report `examples/T5/`.
+Tests: npm test 97 passed / 0 failed (17 test files).
+Cross-check of Day 2 (my job): AN's logs record source, phase and package correctly for T4, T5 (helper-utils) and T8 (ci only); nothing changed (details under Completed).
+Important for the next member (AP):
+  - Formats: sighting §5.2 and finding §5.3 unchanged; report §5.4 has an optional `runtime` object (Day 3 additions); signatures §5.5; tracer forms §5.6.
+  - Docker mode: run the same four runs inside the container, then call `buildReport(staticReport, outDir, { mode: 'docker' })` on the logs; it only reads files. The wording of 🔴 then says "captured by the fake sink inside the network-less container".
+  - GitHub Actions: `node bin/canarydiff.js testsuite` exits 1 if any case is not as expected or a fixture changed. Upload `out/testsuite/results.md`, `results.json` and `out/testsuite/T*/report.html`.
+  - **Must work identically inside Docker on Linux** (details in MEMBER_4_GUIDE "Notes from Day 3"):
+    1. Paths: `displayPath` maps `<run>/home` → `~`, `<run>/tmp` → `$TMP`, compares without case and with `/` or `\`; keep the fake home at `<run>/home` or update it (otherwise `secret-read:file-*` disappears; leaks are still found).
+    2. Windows-only code: `taskkill /T /F` in `killTree` (Linux kills the process group; test a time limit in the container); npm's script wrapper `cmd.exe /d /s /c X` vs `sh -c X` (both become `cmd:X`; check one Linux `exec` event).
+    3. HOME vs USERPROFILE: fixtures use `os.homedir()`; `src/runner/env.js` sets both; keep both.
+    4. npm is started as `node <npm-cli.js>` without a shell; `findNpmCli()` also looks in `../lib/node_modules/npm/bin/` (official node image layout).
+    5. Ports: sink on random free ports on 127.0.0.1 (loopback works with `--network none`); `netaudit.jsonl` must show only 127.0.0.1.
+    6. Timing: limits A 60 s, B1 60 s, B2–B4 30 s, B4 waits 2 s; here one case took 45 s to 2 minutes (B1 `npm rebuild` up to 27 s per run). Use `--timeout` on a slow runner.
+  - GitHub push protection blocks key-shaped strings even when fake: write test values in pieces (see `test/helpers/fake-analysis.js`), never as one literal.
+Unfinished / known problems:
+  - Report: "run each version twice" (brief §10.9, optional) not built; T5's ci profile shows no 🔴 by design (no secret files in ci) and the report explains it.
+  - Limits (TESTING.md, report "What was not tested"): joining works only for the same host:port in one run; nested decoding stops at two layers; encryption/compression hides a secret; plus all Day 2 runtime gaps (direct eval, worker threads, native code, 2 s wait).
+  - Brief §16.4 "one report explained end to end by any member": team check still to do (use `examples/T5/report.html`).
+Changes to earlier members' files: see "Changes made to another member's work" (5 Dec entries by AU).
+
+### Handover template (copy for your day)
+
+```
+**From:** <member> (Day N) · **To:** <next member> · **Date:** <real date>
+
+Prove it works:
+  <exact command>
+  Expected output: <what you should see>
+
+What was built today: <modules / files>
+Tests: <npm test result, e.g. 14 passed / 0 failed>
+Important for the next member: <data formats, file locations, quirks>
+Unfinished / known problems: <honest list, or "none">
+Changes to earlier members' files: <list, or "none">
+```
+
+## Earlier handovers
+
+<details><summary>AN → AU, Day 2, 5 Dec 2026</summary>
 
 **From:** AN (Day 2) · **To:** AU · **Date:** 5 Dec 2026
 
@@ -98,23 +178,7 @@ Unfinished / known problems:
   - "Very recently published dependency" check does not exist (Pending, optional Day 4).
 Changes to earlier members' files: see "Changes made to another member's work" (5 Dec entries).
 
-### Handover template (copy for your day)
-
-```
-**From:** <member> (Day N) · **To:** <next member> · **Date:** <real date>
-
-Prove it works:
-  <exact command>
-  Expected output: <what you should see>
-
-What was built today: <modules / files>
-Tests: <npm test result, e.g. 14 passed / 0 failed>
-Important for the next member: <data formats, file locations, quirks>
-Unfinished / known problems: <honest list, or "none">
-Changes to earlier members' files: <list, or "none">
-```
-
-## Earlier handovers
+</details>
 
 <details><summary>DS → AN, Day 1, 4 Dec 2026</summary>
 

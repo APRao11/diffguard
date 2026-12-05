@@ -45,6 +45,20 @@ Make the tool safe for **real** third-party packages by running them only in a s
 - One fixture in local-demo mode takes about a minute on Windows (npm is slow to start); `npm test` takes about 1.5 minutes because it runs T4, T5 and T8 for real.
 - `src/runner/index.js` kills the process tree with `taskkill /T /F` on Windows and the process group on Linux (spawned `detached`).
 
+## Notes from Day 3 (AU)
+
+- **Whole pipeline in one call:** `analyseLocalDemo(oldDir, newDir, {outDir, profiles, timeout})` in `src/cli/compare.js` = copy → static.json → runs → tracer (`src/trace`) → differential engine (`src/diff`) → `buildReport()` (`src/report/build.js`) → `report.json`, `report.html`, `sightings.json`. For docker mode, run the same runs inside the container, then call `buildReport(staticReport, outDir, { mode: 'docker' })`: it only reads the log files, so it works on logs copied out of the container. `mode: 'docker'` changes the 🔴 wording to "captured by the fake sink inside the network-less container".
+- **Testsuite:** `node bin/canarydiff.js testsuite` runs T1–T8 (45 s to 2 minutes per case on a Windows laptop, depending on its load; B1 `npm rebuild` alone took up to 27 s there). It exits **1** if a case is not as expected or a fixture changed, so it can fail a GitHub Actions job. Upload `out/testsuite/results.md`, `results.json` and `out/testsuite/T*/report.html` as artifacts. `--only T4,T5` runs a subset.
+- **Must behave identically on Linux / in Docker (please check each one):**
+  - Paths: the tracer shows run-folder paths as `~/…` (fake home), `$TMP/…`, `project/…`, comparing without case and with `/` or `\` (`displayPath` in `src/trace/index.js`). It assumes the fake home is `<run>/home`; if the container uses another home folder, update `displayPath`, or `secret-read:file-*` signatures (and "read, not seen leaving") disappear. Leaks are still found.
+  - Commands: npm starts install scripts with `cmd.exe /d /s /c "node x.js"` on Windows and `sh -c "node x.js"` on Linux; `commandLine()` turns both into `cmd:node x.js`. Check one T4 `exec` event on Linux to be sure the recorder logs `command: "/bin/sh"` (or `sh`), `args: ["-c", …]`.
+  - Process kill: `taskkill` is Windows-only (`killTree` in `src/runner/index.js`); on Linux it kills the process group. Test a time limit inside the container.
+  - HOME vs USERPROFILE: fixtures use `os.homedir()` (Linux reads `HOME`, Windows `USERPROFILE`); `src/runner/env.js` sets both. Keep it that way.
+  - npm: started as `node <npm-cli.js>` without a shell (`findNpmCli()` looks next to Node, then `../lib/node_modules/npm/bin/npm-cli.js`, which is the layout of the official `node` image).
+  - Ports: the sink uses random free ports on 127.0.0.1; `--network none` keeps the loopback interface, so this should work unchanged. `netaudit.jsonl` must still show only 127.0.0.1 (the report says so in `runtime.network`).
+  - Timing: limits A 60 s, B1 60 s, B2–B4 30 s, B4 waits 2 s. A slow CI runner may need `--timeout`.
+- **Expected results today (Windows, local-demo):** see `TESTING.md` and `out/testsuite/results.md`; all eight cases are as expected, and T7 is caught by joining.
+
 ## Key ideas (simple words)
 
 - **Container:** a throwaway mini-Linux computer. `--network none` means it has no network at all except its own loopback, so nothing can physically leave.
