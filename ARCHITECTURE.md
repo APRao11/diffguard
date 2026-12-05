@@ -199,7 +199,7 @@ One finding = one line of the verdict.
 | runtime | `leak` (a canary left, new in the update) | 🔴 | Day 3 |
 | runtime | `new-behaviour` (new destination, new command, new DNS name …, no canary) | 🟠 | Day 3 |
 
-Note on levels (decision N2): a new dependency stays ⚪ even if it has install scripts; its install script is reported as its own 🟡 finding. 🟠 is reserved for behaviour actually observed at runtime.
+Note on levels (decision N2, approved with a condition in N2a): a new dependency stays ⚪ even if it has install scripts; every risk signal about it (its install script; a very recent publish date, if that check is built) is reported as its own 🟡 finding, never ⚪ alone. 🟠 is reserved for behaviour actually observed at runtime.
 
 Example:
 ```json

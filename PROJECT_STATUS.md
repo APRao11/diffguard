@@ -25,6 +25,7 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
 ## Pending
 - Day 2 (AN), Day 3 (AU), Day 4 (AP) tasks as listed in each member guide.
 - `canarydiff testsuite` (Day 3) and `lockfile` (optional) are recognised by the CLI but only print "not built yet".
+- Optional, Day 4 (real published packages): "very recently published dependency" check in the metadata differ (`src/static/metadata.js`; `lookupDependency` already returns `publishedAt`). If built, it must be a separate 🟡 finding, never ⚪ alone (decision N2a).
 
 ## Blocked
 - (none)
