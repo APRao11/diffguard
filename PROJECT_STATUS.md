@@ -24,7 +24,6 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
 
 ## Pending
 - Day 2 (AN), Day 3 (AU), Day 4 (AP) tasks as listed in each member guide.
-- Team decision: choose an open-source licence (none chosen yet; `package.json` has no licence field and the repository has no LICENSE file).
 - `canarydiff testsuite` (Day 3) and `lockfile` (optional) are recognised by the CLI but only print "not built yet".
 
 ## Blocked

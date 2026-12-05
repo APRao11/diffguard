@@ -2,6 +2,7 @@
   "name": "canarydiff",
   "version": "0.1.0",
   "description": "Checks whether a new version of an npm package starts sending secrets out that the old version never sent.",
+  "license": "MIT",
   "private": true,
   "type": "commonjs",
   "bin": {
