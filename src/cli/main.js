@@ -8,7 +8,8 @@ const HELP = `CanaryDiff ${version}: did the new version of a package start send
 Usage:
   canarydiff compare --local <oldFolder> <newFolder> --static-only [--out <dir>] [--json]
   canarydiff compare <package> <oldVersion> <newVersion> --static-only [--out <dir>] [--json]
-  canarydiff compare --local <oldFolder> <newFolder> --mode local-demo [--profile <p>] [--timeout <s>] [--out <dir>]
+  canarydiff compare --local <oldFolder> <newFolder> --mode local-demo [--profile <p>] [--timeout <s>] [--out <dir>] [--json]
+  canarydiff testsuite [--only T4,T5] [--profile <p>] [--out <dir>]   run fixtures T1-T8, write a results table
   canarydiff help | --help        canarydiff --version
 
 Options:
@@ -20,7 +21,8 @@ Options:
   --json               Print the report as JSON instead of the summary.
   --profile <p>        developer | ci | both (default both). --timeout <seconds>: time limit per phase.
 
-Exit codes: 0 finished, 1 error, 2 wrong usage or mode not available yet.`;
+Reports: out/<run>/report.html (open it in a browser) and report.json.
+Exit codes: 0 finished, 1 error (testsuite: also a case not as expected), 2 wrong usage or mode not available yet.`;
 
 class UsageError extends Error {}
 
@@ -69,8 +71,7 @@ async function main(argv, io = { out: process.stdout, err: process.stderr }) {
       return await require('./compare').compareCommand(parseArgs(rest), io);
     }
     if (command === 'testsuite') {
-      io.err.write('The testsuite command is not built yet (Day 3). For now run: npm test\n');
-      return 2;
+      return await require('./testsuite').testsuiteCommand(rest, io);
     }
     if (command === 'lockfile') {
       io.err.write('Lockfile mode is optional and not built yet (brief §10.12).\n');

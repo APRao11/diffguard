@@ -4,7 +4,7 @@ Root reference: `docs/PROJECT_BRIEF.md` (v1.1) plus `DECISIONS.md` (decisions ov
 This file is the **contract between the four build days**. Days 2–4 must be buildable from this file alone.
 If you change a path, command or data format below, update this file, the affected member guides and `DECISIONS.md`.
 
-Contents: 1. Pipeline · 2. Modules M1–M13 · 3. Folder layout · 4. `out/<run>/` structure · 5. Data formats (event, sighting, finding, report) · 6. Fixtures T1–T8 · 7. Command-line contract · 8. Safety rules in code · 9. Known limits of the static layer · 10. Runtime layer (Day 2): how it works and its limits
+Contents: 1. Pipeline · 2. Modules M1–M13 · 3. Folder layout · 4. `out/<run>/` structure · 5. Data formats (event, sighting, finding, report; 5.5 signatures, 5.6 tracer forms) · 6. Fixtures T1–T8 · 7. Command-line contract · 8. Safety rules in code · 9. Known limits of the static layer · 10. Runtime layer (Day 2): how it works and its limits
 
 ---
 
@@ -32,9 +32,9 @@ The only runtime dependencies are `acorn` and `acorn-walk`. Ask the team before 
 | M5 | Sandbox runner | `src/runner/` (`local-demo` mode Day 2; `docker` mode Day 4, with `docker/Dockerfile`) | Day 2 / Day 4 | AN / AP | package folder + canaries + profile → one run folder with logs |
 | M6 | Behaviour recorder | `src/recorder/preload.js` (loaded with `NODE_OPTIONS=--require …`) | Day 2 | AN | runs inside every Node process → `events.jsonl` |
 | M7 | Fake sink server | `src/sink/` | Day 2 | AN | runs beside the package → `sink.jsonl` (same event format) |
-| M8 | Canary tracer | `src/trace/` | Day 3 | AU | events + canaries → sightings |
-| M9 | Differential engine | `src/diff/` | Day 3 | AU | old and new events/sightings → new behaviour + pre-existing behaviour |
-| M10 | Report generator | `src/report/` (`levels.js` and `verdict.js` exist since Day 1) | Day 3 | AU | findings → `report.json`, `report.html`, terminal summary |
+| M8 | Canary tracer | `src/trace/index.js`, `src/trace/forms.js` | Day 3 | AU | events + canaries → sightings (§5.6) |
+| M9 | Differential engine | `src/diff/index.js` (signatures §5.5) | Day 3 | AU | old and new events/sightings → new behaviour + pre-existing behaviour |
+| M10 | Report generator | `src/report/`: `levels.js`, `verdict.js` (Day 1), `runtime.js` (runtime findings), `build.js` (report.json), `html.js`, `summary.js` (terminal) | Day 3 | AU | findings → `report.json`, `report.html`, terminal summary |
 | M11 | Command-line interface | `bin/canarydiff.js`, `src/cli/` | Day 1, extended Day 2–3 | DS, AN, AU | user command → runs the pipeline |
 | M12 | Lockfile mode *(optional)* | `src/lockfile/` | Day 4 if time | AP | two `package-lock.json` → one analysis per changed package |
 | M13 | GitHub workflows / Action *(optional reusable Action)* | `.github/workflows/testsuite.yml`, `.github/workflows/analyse.yml` | Day 4 | AP | push / manual run → reports as workflow artifacts |
@@ -267,6 +267,34 @@ Example (`static.json` for T5, shortened):
 }
 ```
 
+**Additions on Day 3 (AU). Optional extra fields only; every field above is unchanged.**
+- `report.json` in `local-demo` (and later `docker`) mode has an extra object `runtime`: `runs` (per run: `run`, `phases`, `functionsCalled`, `calls`, `errors`, `events`, `sinkEntries`, `connections`, `connectionsOutsideSink` from `netaudit.jsonl`), `gone` (signatures only the old version showed, `{signature, profiles}`), `secretSources` (source id → plain-language name), `network` (one sentence: did everything go to the sink?).
+- Runtime findings (`layer: "runtime"`): `kind: "leak"` (🔴) has `details` = `source`, `sourceLabel`, `shortLabel`, `target`, `forms`, `joined`, `channels`, `destinations`, `endpoints`, `captured` (the "attempted to send … captured by the local sink … never reached the real network" sentence), `relatedBehaviour` (new signatures of the same package and phase that only explain the leak, e.g. the secret read, the install-script command; they are shown inside the leak, not as separate 🟠), `notSeenIn` (profile → what the package did there instead, e.g. T8 dev, T5 ci); `evidence` = the sightings. `kind: "new-behaviour"` (🟠, or ⚪ for reading an ordinary variable) has `details.signature` (and `endpoints` for a new host).
+- `findings` stay in layer order (metadata, code, runtime). The terminal and the HTML show them by level (🔴 first).
+
+### 5.5 Behaviour signatures (M9, Day 3)
+
+One run's events → a set of signatures. **New** = in `new/<profile>` and not in `old/<profile>`; **pre-existing** = in both; **gone** = only in old.
+
+| Signature | From | New one gives |
+|---|---|---|
+| `net:<host>` | `http`, `fetch`, `socket`, `sink-http`, `sink-tcp` (host or TLS name) | 🟠 first contact with a new address (its endpoints listed inside) |
+| `http:<METHOD> <host><path without query>` | `http`, `fetch`, `sink-http` | 🟠 only if the host itself is pre-existing (T3's new endpoint) |
+| `dns:<name>` | `dns`, `sink-dns` | 🟠 |
+| `cmd:<command line>` | `exec`; npm's `cmd.exe /d /s /c X` or `sh -c X` is shown as `X` | 🟠 |
+| `file-write:<path pattern>` | `file-write`; fake home → `~/…`, TEMP → `$TMP/…`, digit runs → `*` | 🟠 |
+| `secret-read:<source id>` | `env-read` of a variable that holds a canary, `env-read` `*` (`all-environment-variables`), `file-read` of a planted secret file | 🟠 "read, not seen leaving" |
+| `file-read:~/<path>` | `file-read` of another file in the fake home | 🟠 |
+| `eval:<kind>` | `eval` events (`Function`, `vm`) | 🟠 |
+| `env:<NAME>` | `env-read` of an ordinary variable (`CANARYDIFF_*` ignored, decision N4) | ⚪ (T2: not 🟠 by itself) |
+| `leak:<source>→<target>` | a sighting; target = host, DNS domain (last two labels), file path or program | 🔴 |
+
+A new 🟠/⚪ signature from the same package and phase as a 🔴 leak (secret read, env read, command, contact with the leak's host) is folded into that leak (`relatedBehaviour`).
+
+### 5.6 Tracer forms (M8, Day 3)
+
+For each exit text: 1 `plain` → 2 **nested**: long Base64 / Base64URL / hex-looking blocks are decoded (if mostly readable text) and searched again, up to **two layers** (`base64>plain`, `base64>hex>plain`; just `base64` if the block was only the canary) → 3 the canary's own encodings inside the text: `base64` (all three 3-byte alignments), `base64url`, `hex` (lower/upper), `reversed` → 4 `url` (after percent-decoding) → 5 `json-escaped` (after undoing `\uXXXX`, `\/`). Host and DNS names: labels joined without dots and compared without case → `dns-labels` (or `dns-labels>hex`). **Joining** (T7): per run and log, events to the same destination (`host:port`), or DNS lookups under the same domain, are joined in time order and in path order; only canaries that no single event showed are reported, with `joined: true` and every event as evidence. Data stored with `"encoding": "base64"` (non-UTF-8 bytes) is decoded first. A sighting seen by the recorder **and** at the sink is one sighting with both log lines as evidence; sink-only sightings (e.g. non-Node traffic) keep `pkg: null`.
+
 ## 6. Fixtures T1–T8 (brief §16.1)
 
 Every case is `fixtures/Tn/` with `old/` and `new/` package folders (`tn-example`, `1.0.0` → `1.0.1`), a `.canarydiff-fixture` marker **inside each of `old/` and `new/`**, and a one-line `EXPECTED.md`. Every file is labelled as a harmless test imitation (`package.json` uses a `"//"` key, because JSON has no comments).
@@ -302,7 +330,9 @@ node bin/canarydiff.js lockfile <old-lock> <new-lock>                           
 - `--static-only` is the same as `--mode static-only`. It never runs package code and is safe anywhere.
 - `--json` prints the report JSON to standard output instead of the summary. The file is written either way.
 - `--profile` (default `both`) and `--timeout <seconds>` are parsed today and used from Day 2. Profile ids in data are `dev` and `ci`.
-- Since Day 2: `--mode local-demo` runs static + runtime for **our fixtures only** (section 8) and writes the files of section 4; the terminal shows the static findings and, per run, the phases (✔ ok, ✖ failed, ⏱ time limit) and the number of events / sink entries. No runtime findings or runtime verdict yet (Day 3). `--json` prints `{"static": <report>, "runtime": {"canariesFile", "limits", "runs": [...]}}`.
+- Since Day 2: `--mode local-demo` runs static + runtime for **our fixtures only** (section 8) and writes the files of section 4; the terminal shows, per run, the phases (✔ ok, ✖ failed, ⏱ time limit) and the number of events / sink entries.
+- **Changed on Day 3 (AU):** after the runs, local-demo also traces (M8), compares (M9) and writes `sightings.json`, `report.json` and `report.html` (M10). The terminal shows the full summary (verdict, findings by level with cause / old version / sink capture, pre-existing behaviour, what was tested). `--json` now prints the full `report.json` (it used to print `{"static", "runtime"}`; that runtime part is now `report.runtime`). The pipeline is one function, `analyseLocalDemo()` in `src/cli/compare.js`, used by both `compare` and `testsuite`.
+- `testsuite [--only T4,T5] [--profile developer|ci|both] [--out <dir>]` (Day 3): runs the fixtures through `analyseLocalDemo()`, checks each `report.json` against its expected result (rules in `src/cli/testsuite.js`, next to the EXPECTED.md text), and writes `out/testsuite/results.md`, `results.json` and `out/testsuite/Tn/` (report.html, report.json, logs). It hashes `fixtures/` before and after and reports an error if anything changed. Exit 0 if every case is as expected, 1 otherwise (so a GitHub Actions job fails visibly).
 - No mode given: prints "Choose a mode. Nothing was run." and exits 2. `--mode docker`: "arrives on Day 4", exit 2. `compare <package> <old> <new> --mode local-demo`: refused before anything is downloaded, exit 2.
 - Exit codes: `0` finished (whatever the verdict), `1` error, `2` wrong usage or mode not available.
 

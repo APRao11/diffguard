@@ -13,4 +13,11 @@ module.exports = {
   ...require('./runner'), // M5 local-demo: runLocalDemo, runProcess, findNpmCli, killTree
   ...require('./runner/env'), // M5: buildRunEnv, nodeOptionsRequire
   ...require('./runner/safety'), // safety switch: assertFixtureFolder, assertLocalDemoAllowed
+  ...require('./trace'), // M8 (Day 3): traceAnalysis, traceRun, searchEvent, displayPath, …
+  ...require('./diff'), // M9 (Day 3): diffAnalysis, runSignatures, signaturesOf
+  ...require('./report/runtime'), // M10 (Day 3): runtimeFindings
+  ...require('./report/build'), // M10 (Day 3): buildReport (report.json + report.html + sightings.json)
+  ...require('./report/html'), // M10 (Day 3): renderHtml, esc
+  ...require('./report/summary'), // M10 (Day 3): terminalSummary
+  analyseLocalDemo: require('./cli/compare').analyseLocalDemo, // whole local-demo pipeline (Day 3)
 };

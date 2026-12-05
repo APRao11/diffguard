@@ -70,32 +70,44 @@ async function localDemo({ positionals, opts }, io) {
     throw err;
   }
 
-  const { runLocalDemo } = require('../runner');
-  const fetched = fetchLocal(sources.old, sources.new, { outDir: opts.out });
-  const report = await analyseStatic(fetched, {});
-  const staticFile = path.join(fetched.outDir, 'static.json');
-  fs.writeFileSync(staticFile, `${JSON.stringify(report, null, 2)}\n`);
-
-  const profiles = PROFILES[opts.profile];
-  if (!opts.json) {
-    io.err.write(`Running ${report.package.name} ${report.package.old.version} and ${report.package.new.version} in local-demo mode `
-      + `(profiles: ${profiles.join(', ')}; all traffic goes to the local sink)…\n`);
-  }
-  const runtime = await runLocalDemo(fetched, {
-    sources: { old: path.resolve(sources.old), new: path.resolve(sources.new) },
-    profiles,
+  const full = await analyseLocalDemo(sources.old, sources.new, {
+    outDir: opts.out,
+    profiles: PROFILES[opts.profile],
     timeout: opts.timeout,
+    onStart: (report, profiles) => {
+      if (!opts.json) {
+        io.err.write(`Running ${report.package.name} ${report.package.old.version} and ${report.package.new.version} in local-demo mode `
+          + `(profiles: ${profiles.join(', ')}; all traffic goes to the local sink)…\n`);
+      }
+    },
     onRun: (r) => { if (!opts.json) io.err.write(`  finished ${r.run}\n`); },
   });
-
-  // Day 3: trace the fake secrets (M8), compare old with new (M9), write the full report (M10).
-  const { buildReport } = require('../report/build');
-  const full = buildReport(report, fetched.outDir, { mode: 'local-demo' });
   const files = { report: toDisplayPath(full.files.report), html: toDisplayPath(full.files.html) };
 
   if (opts.json) io.out.write(`${JSON.stringify(full.report, null, 2)}\n`);
-  else io.out.write(formatLocalDemo(full.report, runtime, files));
+  else io.out.write(formatLocalDemo(full.report, full.runtime, files));
   return 0;
+}
+
+/**
+ * The whole local-demo pipeline for one of OUR fixtures (used by `compare --mode local-demo` and `testsuite`):
+ * M1 copy → M2/M3 static.json → M4–M7 runs (the runner re-checks the safety switch) → M8 trace → M9 diff → M10 report.
+ * @returns {{ report, files: {report, html, sightings}, runtime, outDir }}
+ */
+async function analyseLocalDemo(oldDir, newDir, { outDir, profiles = ['dev', 'ci'], timeout = null, onStart, onRun } = {}) {
+  const { assertFixtureFolder } = require('../runner/safety');
+  for (const dir of [oldDir, newDir]) assertFixtureFolder(dir); // before anything is copied
+  const { runLocalDemo } = require('../runner');
+  const { buildReport } = require('../report/build');
+  const fetched = fetchLocal(oldDir, newDir, { outDir });
+  const report = await analyseStatic(fetched, {});
+  fs.writeFileSync(path.join(fetched.outDir, 'static.json'), `${JSON.stringify(report, null, 2)}\n`);
+  if (onStart) onStart(report, profiles);
+  const runtime = await runLocalDemo(fetched, {
+    sources: { old: path.resolve(oldDir), new: path.resolve(newDir) }, profiles, timeout, onRun,
+  });
+  const full = buildReport(report, fetched.outDir, { mode: 'local-demo' });
+  return { ...full, runtime, outDir: fetched.outDir };
 }
 
 const PHASE_MARK = (p) => (!p ? '–' : p.timedOut ? '⏱' : p.ok ? '✔' : '✖');
@@ -141,4 +153,4 @@ function formatSummary(report, savedTo) {
   return `${lines.join('\n')}\n`;
 }
 
-module.exports = { compareCommand, formatSummary, formatLocalDemo };
+module.exports = { compareCommand, formatSummary, formatLocalDemo, analyseLocalDemo };
