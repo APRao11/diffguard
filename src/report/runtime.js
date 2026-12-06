@@ -71,7 +71,23 @@ function channelWords(sightings) {
  * What the old version did, in one sentence, for a destination host.
  * @param oldRuns  Map per profile of the old version's signatures (from diffAnalysis().runs)
  */
-function comparedWithOld(oldVersion, profiles, oldRuns, host) {
+function comparedWithOld(oldVersion, allProfiles, oldRuns, host, unfinished = []) {
+  // Day 4 (AP): only profiles whose old run finished every phase count as "identical conditions".
+  const profiles = allProfiles.filter((p) => !unfinished.includes(`old/${p}`));
+  const note = unfinishedNote(oldVersion, allProfiles, unfinished);
+  if (!profiles.length) return `${oldVersion} did not finish every phase in any profile, so it could not be compared.${note}`;
+  return comparedSentence(oldVersion, profiles, oldRuns, host) + note;
+}
+
+/** Sentence added when an old run did not finish: that profile was not really compared. */
+function unfinishedNote(oldVersion, profiles, unfinished) {
+  const missing = profiles.filter((p) => unfinished.includes(`old/${p}`));
+  return missing.length
+    ? ` The ${oldVersion} run in the ${missing.join(', ')} profile did not finish every phase, so that profile was not fully compared (see "What was not tested").`
+    : '';
+}
+
+function comparedSentence(oldVersion, profiles, oldRuns, host) {
   const contacted = profiles.some((p) => oldRuns[p] && [...oldRuns[p].keys()].some((s) => s === `net:${host}` || s.startsWith(`dns:${host}`)));
   const anyNet = profiles.some((p) => oldRuns[p] && [...oldRuns[p].keys()].some((s) => s.startsWith('net:')));
   const anyLeak = profiles.some((p) => oldRuns[p] && [...oldRuns[p].keys()].some((s) => s.startsWith('leak:')));
@@ -125,9 +141,10 @@ function shortSignature(sig) {
  * @param o.staticFindings  findings of the static layer (for "caused by")
  * @param o.versions     { old: '1.0.0', new: '1.0.1', name: 't5-example' }
  * @param o.mode         'local-demo' | 'docker'
+ * @param o.unfinished   runs that did not finish every phase, e.g. ['old/ci'] (Day 4)
  * @returns findings (ARCHITECTURE §5.3), red first, then orange, then white
  */
-function runtimeFindings({ diff, sightings, staticFindings = [], versions, mode = 'local-demo' }) {
+function runtimeFindings({ diff, sightings, staticFindings = [], versions, mode = 'local-demo', unfinished = [] }) {
   const oldRuns = {};
   for (const p of diff.profiles) oldRuns[p] = diff.runs[`old/${p}`];
   const preSigs = new Set(diff.preExisting.map((p) => p.signature));
@@ -184,7 +201,7 @@ function runtimeFindings({ diff, sightings, staticFindings = [], versions, mode 
       when: phases.join(', '),
       causedBy: `${causes.join(', ')}${script ? `, started by ${script}` : ''}`,
       profiles: leak.profiles,
-      comparedWithOld: comparedWithOld(versions.old, diff.profiles, oldRuns, target),
+      comparedWithOld: comparedWithOld(versions.old, diff.profiles, oldRuns, target, unfinished),
       details: {
         source,
         sourceLabel: SOURCE_LABEL[source] || source,
@@ -225,7 +242,7 @@ function runtimeFindings({ diff, sightings, staticFindings = [], versions, mode 
       when: phases.join(', ') || null,
       causedBy: causes.join(', ') || null,
       profiles: n.profiles,
-      comparedWithOld: `Not seen in ${versions.old} under identical conditions${hostKnown ? `; ${versions.old} already contacted ${n.details.host} (pre-existing)` : ''}.${profileNote}`,
+      comparedWithOld: `Not seen in ${versions.old} under identical conditions${hostKnown ? `; ${versions.old} already contacted ${n.details.host} (pre-existing)` : ''}.${profileNote}${unfinishedNote(versions.old, n.profiles, unfinished)}`,
       details: { signature: n.signature, ...(endpoints.length ? { endpoints } : {}), ...n.details },
       evidence: n.profiles.flatMap((p) => n.perProfile[p].evidence).slice(0, 20),
     });

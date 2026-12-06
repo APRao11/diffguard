@@ -140,3 +140,19 @@ test('end to end: T1 → NO NEW RISKY BEHAVIOUR OBSERVED UNDER THE TESTED CONDIT
   assert.equal(report.verdict.code, 'NO_NEW_RISKY_BEHAVIOUR_OBSERVED');
   assert.equal(report.findings.length, 0);
 });
+
+test('an old run that did not finish is not called "identical conditions" for its profile (Day 4)', () => {
+  const npm = by('env-npm');
+  const dir = makeAnalysis('report-unfinished', {
+    'old-dev': {}, 'old-ci': {},
+    'new-dev': { events: [httpEvent(`t=${npm}`, { phase: 'B1' })] },
+    'new-ci': { events: [httpEvent(`t=${npm}`, { phase: 'B1' })] },
+  });
+  // old/ci stalled in phase A (as happened once on a busy laptop): B1-B4 never ran.
+  fs.writeFileSync(path.join(dir, 'old-ci', 'run.json'), JSON.stringify({ run: 'old/ci', phases: { A: { ok: false, timedOut: true } }, errors: ['A: time limit'] }));
+  const { report } = buildReport(staticReport(), dir);
+  const f = report.findings.find((x) => x.level === 'red');
+  assert.match(f.comparedWithOld, /^In 1\.0\.0, under identical conditions \(profile dev\)/);
+  assert.match(f.comparedWithOld, /run in the ci profile did not finish every phase, so that profile was not fully compared/);
+  assert.ok(report.coverage.notTested[0].startsWith('Phases that did not finish'));
+});

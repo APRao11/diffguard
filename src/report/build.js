@@ -96,13 +96,15 @@ function buildReport(staticReport, outDir, { mode = 'local-demo' } = {}) {
   const sightingsFile = writeSightings(outDir, sightings);
   const diff = diffAnalysis(outDir, sightings);
   const versions = { old: staticReport.package.old.version, new: staticReport.package.new.version, name: staticReport.package.name };
-  const rtFindings = runtimeFindings({ diff, sightings, staticFindings: staticReport.findings, versions, mode });
+  const runInfos = runs.map((r) => runInfo(outDir, r));
+  // Day 4 (AP): runs that did not finish every phase are not "identical conditions" (named in comparedWithOld).
+  const unfinished = runInfos.filter((r) => PHASES.some((p) => !(r.phases[p] && r.phases[p].ok))).map((r) => r.run);
+  const rtFindings = runtimeFindings({ diff, sightings, staticFindings: staticReport.findings, versions, mode, unfinished });
   const findings = [...staticReport.findings, ...rtFindings].sort((a, b) => LAYER_ORDER[a.layer] - LAYER_ORDER[b.layer]);
 
   const verdict = computeVerdict(findings);
   verdict.reason = verdictReason(verdict, findings, versions);
 
-  const runInfos = runs.map((r) => runInfo(outDir, r));
   const phasesRun = PHASES.filter((p) => runInfos.length && runInfos.every((r) => r.phases[p] && r.phases[p].ok));
   const failed = runInfos.flatMap((r) => PHASES.filter((p) => !(r.phases[p] && r.phases[p].ok)).map((p) => `${r.run} ${p}`));
   const newRuns = runInfos.filter((r) => r.run.startsWith('new/'));
