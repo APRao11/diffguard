@@ -1,0 +1,8 @@
+# Only what the sandbox image needs (docker/Dockerfile). Everything else stays out, so no secret,
+# token, key or local file can end up in the image by accident.
+*
+!bin/
+!src/
+!package.json
+!package-lock.json
+!.npmrc
