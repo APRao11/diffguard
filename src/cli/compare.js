@@ -17,19 +17,18 @@ async function compareCommand({ positionals, opts }, io) {
   if (opts.local && positionals.length !== 2) throw new UsageError('compare --local needs exactly two folders: <oldFolder> <newFolder>');
   if (!opts.local && positionals.length !== 3) throw new UsageError('compare needs <package> <oldVersion> <newVersion>, or --local <oldFolder> <newFolder>');
   if (opts.mode === 'local-demo') return localDemo({ positionals, opts }, io);
-  if (opts.mode === 'docker') {
-    io.err.write('Docker mode (the sandbox for real packages) is not built yet: it arrives on Day 4. Nothing was run. Use --static-only.\n');
-    return 2;
-  }
+  if (opts.mode === 'docker') return dockerMode({ positionals, opts }, io);
   if (opts.mode === 'full') {
     io.err.write(
       'Choose a mode. Nothing was run.\n'
       + '  --static-only        compare metadata and code only (safe for any package)\n'
-      + '  --mode local-demo   also run old and new, ONLY for the team\'s own fixtures (fixtures/Tn/old, fixtures/Tn/new)\n',
+      + '  --mode local-demo   also run old and new, ONLY for the team\'s own fixtures (fixtures/Tn/old, fixtures/Tn/new)\n'
+      + '  --mode docker       also run old and new in the sealed Docker sandbox: ONLY on a Linux GitHub Actions runner\n'
+      + '                      (the analyse workflow), never on a laptop\n',
     );
     return 2;
   }
-  if (opts.mode !== 'static-only') throw new UsageError(`Unknown mode "${opts.mode}" (use static-only or local-demo)`);
+  if (opts.mode !== 'static-only') throw new UsageError(`Unknown mode "${opts.mode}" (use static-only, local-demo or docker)`);
 
   let fetched;
   if (opts.local) {
@@ -110,12 +109,71 @@ async function analyseLocalDemo(oldDir, newDir, { outDir, profiles = ['dev', 'ci
   return { ...full, runtime, outDir: fetched.outDir };
 }
 
+/**
+ * --mode docker (Day 4): the host safety check FIRST (Linux GitHub Actions runner only), before anything is
+ * downloaded or copied. Then static + runs in the Docker sandbox + full report. On a laptop it always refuses.
+ */
+async function dockerMode({ positionals, opts }, io) {
+  const { assertDockerHostAllowed, SafetyError } = require('../runner/safety');
+  try {
+    assertDockerHostAllowed();
+  } catch (err) {
+    if (err instanceof SafetyError) {
+      io.err.write(`canarydiff: ${err.message}\n`);
+      return 2;
+    }
+    throw err;
+  }
+  let fetched;
+  if (opts.local) {
+    fetched = fetchLocal(positionals[0], positionals[1], { outDir: opts.out });
+  } else {
+    const { fetchPublished } = require('../fetch/registry');
+    if (!opts.json) io.err.write(`Downloading ${positionals[0]} ${positionals[1]} and ${positionals[2]} with npm pack (scripts disabled)…\n`);
+    fetched = await fetchPublished(positionals[0], positionals[1], positionals[2], { outDir: opts.out });
+  }
+  const full = await analyseDocker(fetched, {
+    profiles: PROFILES[opts.profile],
+    timeout: opts.timeout,
+    image: opts.image,
+    onStart: (report, profiles) => {
+      if (!opts.json) {
+        io.err.write(`Running ${report.package.name} ${report.package.old.version} and ${report.package.new.version} in the Docker sandbox `
+          + `(profiles: ${profiles.join(', ')}; phase A downloads with scripts off, then every run in a fresh container with no network)…\n`);
+      }
+    },
+    onRun: (r) => { if (!opts.json) io.err.write(`  finished ${r.run}\n`); },
+  });
+  const files = { report: toDisplayPath(full.files.report), html: toDisplayPath(full.files.html) };
+  if (opts.json) io.out.write(`${JSON.stringify(full.report, null, 2)}\n`);
+  else io.out.write(formatLocalDemo(full.report, full.runtime, files));
+  return 0;
+}
+
+/**
+ * The docker-mode pipeline (used by `compare --mode docker` and `testsuite --mode docker`):
+ * static.json → runs in the sandbox (src/runner/docker.js; it re-checks the host) → trace → diff → report.
+ * @param fetched  M1 result: fetchLocal (fixtures) or fetchPublished (real packages)
+ */
+async function analyseDocker(fetched, { profiles = ['dev', 'ci'], timeout = null, image, onStart, onRun } = {}) {
+  const { runDocker } = require('../runner/docker');
+  const { buildReport } = require('../report/build');
+  const report = await analyseStatic(fetched, { lookupDependency: fetched.lookupDependency });
+  fs.writeFileSync(path.join(fetched.outDir, 'static.json'), `${JSON.stringify(report, null, 2)}\n`);
+  if (onStart) onStart(report, profiles);
+  const runtime = await runDocker(fetched, { profiles, timeout, image, onRun });
+  const full = buildReport(report, fetched.outDir, { mode: 'docker' });
+  return { ...full, runtime, outDir: fetched.outDir };
+}
+
 const PHASE_MARK = (p) => (!p ? '–' : p.timedOut ? '⏱' : p.ok ? '✔' : '✖');
 
-/** Terminal summary of a local-demo run: one line per run (phases), then the report summary (M10). */
+/** Terminal summary of a local-demo or docker run: one line per run (phases), then the report summary (M10). */
 function formatLocalDemo(report, runtime, files) {
   const { terminalSummary } = require('../report/summary');
-  const lines = [`CanaryDiff local-demo run (team fixture; every destination redirected to the local sink)`];
+  const lines = [report.mode === 'docker'
+    ? 'CanaryDiff docker-mode run (sealed container per run, --network none; every destination went to the fake sink inside it)'
+    : 'CanaryDiff local-demo run (team fixture; every destination redirected to the local sink)'];
   for (const r of runtime.runs) {
     const phases = ['A', 'B1', 'B2', 'B3', 'B4'].map((p) => `${p} ${PHASE_MARK(r.phases[p])}`).join('  ');
     lines.push(`  ${r.run.padEnd(7)}  ${phases}  · ${r.events} events · ${r.sinkEntries} at sink`);
@@ -153,4 +211,4 @@ function formatSummary(report, savedTo) {
   return `${lines.join('\n')}\n`;
 }
 
-module.exports = { compareCommand, formatSummary, formatLocalDemo, analyseLocalDemo };
+module.exports = { compareCommand, formatSummary, formatLocalDemo, analyseLocalDemo, analyseDocker };

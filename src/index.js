@@ -12,7 +12,8 @@ module.exports = {
   ...require('./sink'), // M7: startSink
   ...require('./runner'), // M5 local-demo: runLocalDemo, runProcess, findNpmCli, killTree
   ...require('./runner/env'), // M5: buildRunEnv, nodeOptionsRequire
-  ...require('./runner/safety'), // safety switch: assertFixtureFolder, assertLocalDemoAllowed
+  ...require('./runner/safety'), // safety switch: assertFixtureFolder, assertLocalDemoAllowed; Day 4: assertDockerHostAllowed, assertInsideSandbox
+  ...require('./runner/docker'), // M5 docker mode (Day 4): runDocker, dockerRunArgs (inside the container: src/runner/sandbox.js)
   ...require('./trace'), // M8 (Day 3): traceAnalysis, traceRun, searchEvent, displayPath, …
   ...require('./diff'), // M9 (Day 3): diffAnalysis, runSignatures, signaturesOf
   ...require('./report/runtime'), // M10 (Day 3): runtimeFindings
@@ -20,4 +21,5 @@ module.exports = {
   ...require('./report/html'), // M10 (Day 3): renderHtml, esc
   ...require('./report/summary'), // M10 (Day 3): terminalSummary
   analyseLocalDemo: require('./cli/compare').analyseLocalDemo, // whole local-demo pipeline (Day 3)
+  analyseDocker: require('./cli/compare').analyseDocker, // whole docker-mode pipeline (Day 4)
 };

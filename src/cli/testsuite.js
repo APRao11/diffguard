@@ -1,5 +1,6 @@
 'use strict';
-// `canarydiff testsuite` (brief §16.1): runs our fixtures T1–T8 in local-demo mode, compares each result with
+// `canarydiff testsuite` (brief §16.1): runs our fixtures T1–T8 in local-demo mode (or, Day 4, in docker mode in
+// GitHub Actions), compares each result with
 // its EXPECTED.md (the rule for each case is written below in code, next to the EXPECTED.md text), records the
 // time taken, and writes a results table (results.md + results.json) and each case's report.
 // It only READS fixtures: their files are hashed before and after, and a change is reported as an error.
@@ -58,6 +59,17 @@ function outcomeOf(id, r) {
   return { outcome: 'no false alarm', layers, caughtBy: layers.length ? `${layers.join(' + ')} (expected for this case)` : 'nothing to catch' };
 }
 
+const PHASES = ['A', 'B1', 'B2', 'B3', 'B4'];
+
+/**
+ * Runs that did not finish every phase (Day 4, AP). A case only counts as "as expected" when all its runs
+ * finished: otherwise old and new were not compared under identical conditions (e.g. a stalled npm install).
+ */
+function unfinishedRuns(r) {
+  const runs = (r.runtime && r.runtime.runs) || [];
+  return runs.filter((run) => PHASES.some((p) => !(run.phases && run.phases[p] && run.phases[p].ok))).map((run) => run.run);
+}
+
 /** sha256 of every file under fixtures/ (to prove the testsuite never changes a fixture). */
 function hashFixtures() {
   const hash = crypto.createHash('sha256');
@@ -85,7 +97,7 @@ function resultsMarkdown(results, meta) {
   const lines = [];
   lines.push('# CanaryDiff testsuite results');
   lines.push('');
-  lines.push(`Run ${meta.startedAt} · ${meta.tool} · mode local-demo · profiles ${meta.profiles.join(' + ')} · Node ${meta.node} on ${meta.platform} · total ${meta.totalSeconds} s`);
+  lines.push(`Run ${meta.startedAt} · ${meta.tool} · mode ${meta.mode} · profiles ${meta.profiles.join(' + ')} · Node ${meta.node} on ${meta.platform} · total ${meta.totalSeconds} s`);
   lines.push(`Fixtures unchanged by the run: **${meta.fixturesUnchanged ? 'yes' : 'NO'}** (sha256 of fixtures/ before and after)`);
   lines.push('');
   lines.push('| Case | Expected (EXPECTED.md) | Verdict | 🔴 🟠 🟡 ⚪ | Outcome | Caught by (layer) | 🔴 profiles | 🔴 phase | Form | Matches expected | Time |');
@@ -96,46 +108,68 @@ function resultsMarkdown(results, meta) {
       continue;
     }
     const c = x.counts;
-    lines.push(`| ${x.id} | ${x.expected.check} | ${x.verdict} | ${c.red} ${c.orange} ${c.yellow} ${c.white} | ${x.outcome} | ${x.caughtBy} | ${x.redProfiles.join(', ') || '–'} | ${x.redPhases.join(', ') || '–'} | ${x.forms.join(', ') || '–'} | ${x.matches ? 'yes' : '**NO**'} | ${x.seconds} s |`);
+    const match = x.matches ? 'yes' : `**NO**${x.unfinished && x.unfinished.length ? ` (incomplete: ${x.unfinished.join(', ')} did not finish every phase)` : ''}`;
+    lines.push(`| ${x.id} | ${x.expected.check} | ${x.verdict} | ${c.red} ${c.orange} ${c.yellow} ${c.white} | ${x.outcome} | ${x.caughtBy} | ${x.redProfiles.join(', ') || '–'} | ${x.redPhases.join(', ') || '–'} | ${x.forms.join(', ') || '–'} | ${match} | ${x.seconds} s |`);
   }
   lines.push('');
   lines.push('Reports: `out/testsuite/Tn/report.html` and `report.json` for each case.');
   return `${lines.join('\n')}\n`;
 }
 
-/** testsuite [--only T4,T5] [--out <dir>] [--profile developer|ci|both] */
+/** testsuite [--mode local-demo|docker] [--only T4,T5] [--out <dir>] [--profile developer|ci|both] [--image <name>] [--timeout <s>] */
 async function testsuiteCommand(argv, io) {
   const { UsageError } = require('./main');
-  const { analyseLocalDemo } = require('./compare');
-  const opts = { only: null, out: path.join('out', 'testsuite'), profile: 'both' };
+  const { analyseLocalDemo, analyseDocker } = require('./compare');
+  const opts = { only: null, out: path.join('out', 'testsuite'), profile: 'both', mode: 'local-demo', image: undefined, timeout: null };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     const next = () => { if (i + 1 >= argv.length) throw new UsageError(`${a} needs a value`); i += 1; return argv[i]; };
     if (a === '--only') opts.only = next().split(',').map((s) => s.trim().toUpperCase());
     else if (a === '--out') opts.out = next();
     else if (a === '--profile') opts.profile = next();
+    else if (a === '--mode') opts.mode = next();
+    else if (a === '--image') opts.image = next();
+    else if (a === '--timeout') opts.timeout = Number(next());
     else throw new UsageError(`Unknown option for testsuite: ${a}`);
   }
   const ids = opts.only || CASES;
   for (const id of ids) if (!CASES.includes(id)) throw new UsageError(`Unknown case ${id} (use T1 … T8)`);
   const profiles = { developer: ['dev'], ci: ['ci'], both: ['dev', 'ci'] }[opts.profile];
   if (!profiles) throw new UsageError('--profile must be developer, ci or both');
+  if (!['local-demo', 'docker'].includes(opts.mode)) throw new UsageError('--mode must be local-demo or docker');
+  if (opts.timeout !== null && !(opts.timeout > 0)) throw new UsageError('--timeout must be a positive number of seconds');
+  if (opts.mode === 'docker') {
+    // Docker mode only on a Linux GitHub Actions runner (safety lock 1), checked before anything is copied.
+    const { assertDockerHostAllowed, SafetyError } = require('../runner/safety');
+    try {
+      assertDockerHostAllowed();
+    } catch (err) {
+      if (!(err instanceof SafetyError)) throw err;
+      io.err.write(`canarydiff: ${err.message}\n`);
+      return 2;
+    }
+  }
 
   const before = hashFixtures();
   const startedAt = new Date().toISOString();
   const t0 = Date.now();
   const results = [];
-  io.err.write(`CanaryDiff testsuite: ${ids.join(', ')} in local-demo mode (our fixtures only; every destination goes to a local sink). About one minute per case.\n`);
+  io.err.write(opts.mode === 'docker'
+    ? `CanaryDiff testsuite: ${ids.join(', ')} in docker mode (our fixtures; a fresh container with no network for every run).\n`
+    : `CanaryDiff testsuite: ${ids.join(', ')} in local-demo mode (our fixtures only; every destination goes to a local sink). About one minute per case.\n`);
   for (const id of ids) {
     const start = Date.now();
     const expected = { text: expectedText(id), check: EXPECT[id]({ findings: [], counts: {}, preExisting: [], verdict: {} }).why };
     io.err.write(`  ${id} … `);
     try {
-      const full = await analyseLocalDemo(path.join(FIXTURES_DIR, id, 'old'), path.join(FIXTURES_DIR, id, 'new'), {
-        outDir: path.join(opts.out, id), profiles,
-      });
+      const oldDir = path.join(FIXTURES_DIR, id, 'old');
+      const newDir = path.join(FIXTURES_DIR, id, 'new');
+      const full = opts.mode === 'docker'
+        ? await analyseDocker(require('../fetch/local').fetchLocal(oldDir, newDir, { outDir: path.join(opts.out, id) }), { profiles, image: opts.image, timeout: opts.timeout })
+        : await analyseLocalDemo(oldDir, newDir, { outDir: path.join(opts.out, id), profiles, timeout: opts.timeout });
       const r = full.report;
       const check = EXPECT[id](r);
+      const unfinished = unfinishedRuns(r);
       const out = outcomeOf(id, r);
       const seconds = Math.round((Date.now() - start) / 100) / 10;
       results.push({
@@ -153,12 +187,13 @@ async function testsuiteCommand(argv, io) {
         orange: r.findings.filter((f) => f.level === 'orange').map((f) => f.title),
         preExisting: r.preExisting.map((p) => p.signature),
         phasesOk: r.coverage.phases,
-        matches: check.ok,
+        unfinished,
+        matches: check.ok && unfinished.length === 0,
         seconds,
         report: toDisplayPath(full.files.html),
         reportJson: toDisplayPath(full.files.report),
       });
-      io.err.write(`${r.verdict.text} · ${out.outcome} · ${check.ok ? 'as expected' : 'NOT as expected'} · ${seconds} s\n`);
+      io.err.write(`${r.verdict.text} · ${out.outcome} · ${unfinished.length ? `INCOMPLETE (${unfinished.join(', ')} did not finish every phase)` : check.ok ? 'as expected' : 'NOT as expected'} · ${seconds} s\n`);
     } catch (err) {
       const seconds = Math.round((Date.now() - start) / 100) / 10;
       results.push({ id, expected, error: err.message, matches: false, seconds });
@@ -167,7 +202,7 @@ async function testsuiteCommand(argv, io) {
   }
   const fixturesUnchanged = hashFixtures() === before;
   const meta = {
-    startedAt, tool: `canarydiff ${require('../../package.json').version}`, profiles, node: process.version, platform: process.platform,
+    startedAt, tool: `canarydiff ${require('../../package.json').version}`, mode: opts.mode, profiles, node: process.version, platform: process.platform,
     totalSeconds: Math.round((Date.now() - t0) / 100) / 10, fixturesUnchanged,
   };
   fs.mkdirSync(opts.out, { recursive: true });
@@ -181,4 +216,4 @@ async function testsuiteCommand(argv, io) {
   return allOk ? 0 : 1;
 }
 
-module.exports = { testsuiteCommand, EXPECT, outcomeOf, hashFixtures, CASES };
+module.exports = { testsuiteCommand, EXPECT, outcomeOf, hashFixtures, unfinishedRuns, CASES };

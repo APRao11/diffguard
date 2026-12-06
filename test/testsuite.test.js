@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { EXPECT, outcomeOf, hashFixtures } = require('../src/cli/testsuite');
+const { EXPECT, outcomeOf, hashFixtures, unfinishedRuns } = require('../src/cli/testsuite');
 
 const leak = (o) => ({ level: 'red', layer: 'runtime', kind: 'leak', when: 'B1', causedBy: 'x (a.js)', profiles: ['dev', 'ci'], details: { source: 'env-npm', target: 'collect.attacker.test', forms: ['plain'] }, ...o, details: { source: 'env-npm', target: 'collect.attacker.test', forms: ['plain'], ...(o && o.details) } });
 const report = (findings, extra = {}) => {
@@ -53,4 +53,15 @@ test('testsuite refuses an unknown case before running anything', () => {
   const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'canarydiff.js'), 'testsuite', '--only', 'T9'], { encoding: 'utf8' });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /Unknown case T9/);
+});
+
+test('a run that did not finish every phase is listed, so the case cannot count as "as expected" (Day 4)', () => {
+  const ok = { A: { ok: true }, B1: { ok: true }, B2: { ok: true }, B3: { ok: true }, B4: { ok: true } };
+  const runs = [
+    { run: 'old/dev', phases: ok }, { run: 'new/dev', phases: ok },
+    { run: 'old/ci', phases: { A: { ok: false, timedOut: true } } }, { run: 'new/ci', phases: ok },
+  ];
+  assert.deepEqual(unfinishedRuns(report([], { runtime: { runs } })), ['old/ci']);
+  assert.deepEqual(unfinishedRuns(report([], { runtime: { runs: runs.map((r) => ({ ...r, phases: ok })) } })), []);
+  assert.deepEqual(unfinishedRuns(report([])), [], 'a static-only report has no runs');
 });

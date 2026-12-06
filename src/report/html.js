@@ -154,7 +154,7 @@ function renderHtml(report) {
 </head>
 <body><main>
 <h1>CanaryDiff report · ${esc(pkg.name)} ${esc(pkg.old.version)} → ${esc(pkg.new.version)}</h1>
-<div class="meta">Created ${esc(report.createdAt)} · ${esc(report.tool.name)} ${esc(report.tool.version)} · mode <b>${esc(report.mode)}</b>${report.mode === 'local-demo' ? ' (the team\'s own test fixture; every destination was redirected to a local fake server)' : ''}</div>
+<div class="meta">Created ${esc(report.createdAt)} · ${esc(report.tool.name)} ${esc(report.tool.version)} · mode <b>${esc(report.mode)}</b>${report.mode === 'local-demo' ? ' (the team\'s own test fixture; every destination was redirected to a local fake server)' : ''}${report.mode === 'docker' ? ' (GitHub Actions: dependencies downloaded with install scripts off, then each run in a fresh Docker container with no network, non-root, limited resources; every destination went to a fake server inside it)' : ''}</div>
 
 <div class="verdict v-${esc(verdict.code)}">
   <div class="code">${esc(verdict.text)}</div>

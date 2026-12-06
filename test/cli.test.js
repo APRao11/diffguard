@@ -66,9 +66,12 @@ test('without a mode nothing runs: it asks for --static-only or --mode local-dem
   assert.match(r.stderr, /Choose a mode\. Nothing was run\./);
   assert.match(r.stderr, /--mode local-demo/);
   assert.equal(r.stdout, '');
-  const d = run(['compare', '--local', 'fixtures/T4/old', 'fixtures/T4/new', '--mode', 'docker']);
+  // Day 4 (AP): docker mode exists now, but only on a Linux GitHub Actions runner; a laptop is refused.
+  const laptopEnv = { ...process.env };
+  delete laptopEnv.GITHUB_ACTIONS;
+  const d = spawnSync(process.execPath, [BIN, 'compare', '--local', 'fixtures/T4/old', 'fixtures/T4/new', '--mode', 'docker'], { cwd: ROOT, encoding: 'utf8', env: laptopEnv });
   assert.equal(d.status, 2);
-  assert.match(d.stderr, /Day 4/);
+  assert.match(d.stderr, /Docker mode runs only on a Linux GitHub Actions runner/);
 });
 
 test('wrong usage gives exit code 2 and a helpful message', () => {
