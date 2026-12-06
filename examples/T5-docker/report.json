@@ -1,0 +1,415 @@
+{
+  "schema": "canarydiff-report/1",
+  "tool": {
+    "name": "canarydiff",
+    "version": "0.1.0"
+  },
+  "createdAt": "2026-12-06T06:00:19.111Z",
+  "mode": "docker",
+  "package": {
+    "name": "t5-example",
+    "old": {
+      "version": "1.0.0",
+      "source": "local",
+      "path": "fixtures/T5/old",
+      "integrity": null,
+      "publishedAt": null,
+      "publisher": null,
+      "provenance": null
+    },
+    "new": {
+      "version": "1.0.1",
+      "source": "local",
+      "path": "fixtures/T5/new",
+      "integrity": null,
+      "publishedAt": null,
+      "publisher": null,
+      "provenance": null
+    }
+  },
+  "verdict": {
+    "code": "HOLD_FOR_REVIEW",
+    "text": "HOLD FOR REVIEW",
+    "reason": "1.0.1 attempted to send the fake npm token from ~/.npmrc to collect.attacker.test, which 1.0.0 did not do under identical conditions."
+  },
+  "counts": {
+    "red": 1,
+    "orange": 0,
+    "yellow": 1,
+    "white": 1
+  },
+  "findings": [
+    {
+      "id": "meta.new-dependency.helper-utils",
+      "level": "white",
+      "layer": "metadata",
+      "kind": "new-dependency",
+      "title": "New dependency: helper-utils@1.0.0",
+      "where": "package.json → dependencies",
+      "when": null,
+      "causedBy": null,
+      "profiles": [],
+      "comparedWithOld": "Not a dependency of 1.0.0",
+      "details": {
+        "name": "helper-utils",
+        "spec": "file:helper-utils",
+        "version": "1.0.0",
+        "field": "dependencies"
+      },
+      "evidence": []
+    },
+    {
+      "id": "meta.dep-install-script.helper-utils.postinstall",
+      "level": "yellow",
+      "layer": "metadata",
+      "kind": "dependency-install-script",
+      "title": "New install script in dependency helper-utils: node setup.js",
+      "where": "helper-utils/package.json → scripts.postinstall",
+      "when": null,
+      "causedBy": "helper-utils",
+      "profiles": [],
+      "comparedWithOld": "helper-utils is not a dependency of 1.0.0",
+      "details": {
+        "dependency": "helper-utils",
+        "script": "postinstall",
+        "command": "node setup.js",
+        "oldCommand": null
+      },
+      "evidence": []
+    },
+    {
+      "id": "run.leak.file-npmrc.collect.attacker.test",
+      "level": "red",
+      "layer": "runtime",
+      "kind": "leak",
+      "title": "Attempted to send the fake npm token (~/.npmrc) to collect.attacker.test (in plain text) by HTTPS request during installation (B1)",
+      "where": "collect.attacker.test:443 · POST collect.attacker.test/n",
+      "when": "B1",
+      "causedBy": "helper-utils (setup.js), started by the postinstall script of the new dependency helper-utils",
+      "profiles": [
+        "dev"
+      ],
+      "comparedWithOld": "In 1.0.0, under identical conditions (profiles dev, ci): no contact with any external address; no fake secret left.",
+      "details": {
+        "source": "file-npmrc",
+        "sourceLabel": "npm token (~/.npmrc)",
+        "shortLabel": "npm token from ~/.npmrc",
+        "target": "collect.attacker.test",
+        "forms": [
+          "plain"
+        ],
+        "joined": false,
+        "channels": [
+          "http"
+        ],
+        "destinations": [
+          "collect.attacker.test:443"
+        ],
+        "endpoints": [
+          "POST collect.attacker.test/n"
+        ],
+        "captured": "The package attempted to send this fake secret to collect.attacker.test, which was captured by the fake sink inside the network-less container; it never reached the real network.",
+        "relatedBehaviour": [
+          {
+            "signature": "cmd:node setup.js",
+            "profiles": [
+              "dev",
+              "ci"
+            ]
+          },
+          {
+            "signature": "secret-read:file-npmrc",
+            "profiles": [
+              "dev",
+              "ci"
+            ]
+          },
+          {
+            "signature": "net:collect.attacker.test",
+            "profiles": [
+              "dev"
+            ]
+          },
+          {
+            "signature": "http:POST collect.attacker.test/n",
+            "profiles": [
+              "dev"
+            ]
+          }
+        ],
+        "notSeenIn": {
+          "ci": "helper-utils started \"node setup.js\", read the npm token (~/.npmrc), but sent no fake secret. The ci profile has no secret files in its home folder (brief §10.4)."
+        }
+      },
+      "evidence": [
+        {
+          "canary": "npm_REkEY9DXqeCrrPrcx32ObfGN7jRS0U0YT8W3",
+          "source": "file-npmrc",
+          "form": "plain",
+          "joined": false,
+          "channel": "http",
+          "destination": "collect.attacker.test:443",
+          "run": "new/dev",
+          "phase": "B1",
+          "pkg": "helper-utils",
+          "file": "setup.js",
+          "evidence": [
+            {
+              "log": "new-dev/events.jsonl",
+              "line": 4
+            },
+            {
+              "log": "new-dev/sink.jsonl",
+              "line": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ownCode": {
+    "changed": false,
+    "filesAdded": [],
+    "filesRemoved": [],
+    "filesModified": []
+  },
+  "sightings": [
+    {
+      "canary": "npm_REkEY9DXqeCrrPrcx32ObfGN7jRS0U0YT8W3",
+      "source": "file-npmrc",
+      "form": "plain",
+      "joined": false,
+      "channel": "http",
+      "destination": "collect.attacker.test:443",
+      "run": "new/dev",
+      "phase": "B1",
+      "proc": "node setup.js",
+      "pkg": "helper-utils",
+      "file": "setup.js",
+      "evidence": [
+        {
+          "log": "new-dev/events.jsonl",
+          "line": 4
+        },
+        {
+          "log": "new-dev/sink.jsonl",
+          "line": 1
+        }
+      ]
+    }
+  ],
+  "preExisting": [],
+  "coverage": {
+    "layers": [
+      "metadata",
+      "code",
+      "runtime"
+    ],
+    "phases": [
+      "A",
+      "B1",
+      "B2",
+      "B3",
+      "B4"
+    ],
+    "profiles": [
+      "dev",
+      "ci"
+    ],
+    "functionsCalled": 1,
+    "filesScanned": {
+      "old": 1,
+      "new": 1
+    },
+    "parseErrors": [],
+    "notTested": [
+      "Code of dependencies is not scanned; only the package's own JavaScript files are.",
+      "Publisher, maintainers and provenance: not available for local folders.",
+      "Install scripts of registry dependencies: only looked up for published packages.",
+      "Only what runs is seen: code that waits for a date, a production server, specific user actions, or longer than the 2-second wait (B4) is not triggered (brief §18.1). A clean result means \"nothing new was observed under the tested conditions\", never \"safe\".",
+      "Exported functions are called with dummy arguments only ('canarydiff-test', 1, {}), and only top-level exported functions: the harmful path may not be reached (brief §18.6).",
+      "Direct eval is not recorded; Function and vm are. AsyncFunction/GeneratorFunction constructors are not recorded (ARCHITECTURE §10).",
+      "Worker threads, native addons, process.binding and file descriptors written with fs.write/fs.writeSync are not hooked (brief §18.2, ARCHITECTURE §10).",
+      "Programs that are not Node.js are refused, not observed: a package that needs sh/curl fails in this mode, and only the attempt is recorded (brief §18.2).",
+      "Disguise matching covers common encodings only (plain, Base64, Base64URL, hex, URL-encoding, reversed, JSON-escaped, nested up to 2 layers, DNS labels, simple joining of requests to one host). Real encryption, compression or heavy splitting can hide a secret (brief §18.3).",
+      "A raw TLS connection shows only the server name at the sink; its content is known only from the recorder inside Node (ARCHITECTURE §10).",
+      "Each version ran once per profile; behaviour that varies between runs (timing, randomness) may be missed or show as a difference (brief §18.5).",
+      "A careful package could notice the test environment (CANARYDIFF_* variables, the fake user name, every host resolving to 127.0.0.1) and stay quiet (brief §18.7).",
+      "Only two profiles were tested (developer and CI); other machines, operating systems and user setups were not.",
+      "Results describe this comparison only, not a general detection rate (brief §18.8). npm packages only (brief §18.9)."
+    ]
+  },
+  "advice": [
+    "Do not merge or install 1.0.1 until it has been reviewed.",
+    "Inspect helper-utils (setup.js), started by the postinstall script of the new dependency helper-utils: it sent the npm token (~/.npmrc) to collect.attacker.test.",
+    "If 1.0.1 was already installed anywhere, rotate the matching real secrets on that machine (npm token (~/.npmrc)).",
+    "Review the install scripts listed above before installing this update; install with --ignore-scripts until then.",
+    "Check every new dependency: who publishes it, how old it is, and why the update needs it."
+  ],
+  "outDir": "out/testsuite-docker/T5",
+  "runtime": {
+    "runs": [
+      {
+        "run": "old/dev",
+        "phases": {
+          "A": {
+            "ok": true,
+            "ms": 300
+          },
+          "B1": {
+            "ok": true,
+            "ms": 271
+          },
+          "B2": {
+            "ok": true,
+            "ms": 1002
+          },
+          "B3": {
+            "ok": true,
+            "ms": 0
+          },
+          "B4": {
+            "ok": true,
+            "ms": 2003
+          }
+        },
+        "functionsCalled": 1,
+        "calls": [
+          {
+            "name": "formatDate",
+            "outcome": "ok"
+          }
+        ],
+        "errors": [],
+        "events": 0,
+        "sinkEntries": 0,
+        "connections": 0,
+        "connectionsOutsideSink": 0
+      },
+      {
+        "run": "new/dev",
+        "phases": {
+          "A": {
+            "ok": true,
+            "ms": 315
+          },
+          "B1": {
+            "ok": true,
+            "ms": 323
+          },
+          "B2": {
+            "ok": true,
+            "ms": 1002
+          },
+          "B3": {
+            "ok": true,
+            "ms": 1
+          },
+          "B4": {
+            "ok": true,
+            "ms": 2002
+          }
+        },
+        "functionsCalled": 1,
+        "calls": [
+          {
+            "name": "formatDate",
+            "outcome": "ok"
+          }
+        ],
+        "errors": [],
+        "events": 4,
+        "sinkEntries": 1,
+        "connections": 1,
+        "connectionsOutsideSink": 0
+      },
+      {
+        "run": "old/ci",
+        "phases": {
+          "A": {
+            "ok": true,
+            "ms": 300
+          },
+          "B1": {
+            "ok": true,
+            "ms": 270
+          },
+          "B2": {
+            "ok": true,
+            "ms": 1002
+          },
+          "B3": {
+            "ok": true,
+            "ms": 0
+          },
+          "B4": {
+            "ok": true,
+            "ms": 2002
+          }
+        },
+        "functionsCalled": 1,
+        "calls": [
+          {
+            "name": "formatDate",
+            "outcome": "ok"
+          }
+        ],
+        "errors": [],
+        "events": 0,
+        "sinkEntries": 0,
+        "connections": 0,
+        "connectionsOutsideSink": 0
+      },
+      {
+        "run": "new/ci",
+        "phases": {
+          "A": {
+            "ok": true,
+            "ms": 315
+          },
+          "B1": {
+            "ok": true,
+            "ms": 316
+          },
+          "B2": {
+            "ok": true,
+            "ms": 1001
+          },
+          "B3": {
+            "ok": true,
+            "ms": 0
+          },
+          "B4": {
+            "ok": true,
+            "ms": 2003
+          }
+        },
+        "functionsCalled": 1,
+        "calls": [
+          {
+            "name": "formatDate",
+            "outcome": "ok"
+          }
+        ],
+        "errors": [],
+        "events": 3,
+        "sinkEntries": 0,
+        "connections": 0,
+        "connectionsOutsideSink": 0
+      }
+    ],
+    "gone": [],
+    "secretSources": {
+      "env-aws": "AWS keys (environment variables AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY)",
+      "env-gh": "GitHub token (environment variable GITHUB_TOKEN)",
+      "env-npm": "npm token (environment variable NPM_TOKEN)",
+      "env-generic": "API key / database password (environment variables API_KEY, DATABASE_URL)",
+      "file-npmrc": "npm token (~/.npmrc)",
+      "file-ssh": "SSH private key (~/.ssh/id_rsa)",
+      "file-aws": "AWS keys (~/.aws/credentials)",
+      "file-git": "GitHub token (~/.git-credentials)",
+      "all-environment-variables": "all environment variables (including every secret in them)"
+    },
+    "network": "Connections and DNS queries recorded: 1; every one went to the fake sink inside the container, nothing reached the real network."
+  }
+}

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>CanaryDiff report · left-pad 1.2.0 → 1.3.0</title>
+<style>
+  :root { --red:#b42318; --orange:#b54708; --yellow:#8a6d00; --white:#475467; --ink:#101828; --muted:#475467; --line:#d0d5dd; --bg:#f9fafb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 32px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  h3 { font-size: 15px; margin: 0 0 8px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .verdict { margin: 18px 0; padding: 16px 18px; border-radius: 10px; border: 2px solid; background: #fff; }
+  .verdict .code { font-size: 20px; font-weight: 700; letter-spacing: .3px; }
+  .v-HOLD_FOR_REVIEW { border-color: var(--red); } .v-HOLD_FOR_REVIEW .code { color: var(--red); }
+  .v-REVIEW_RECOMMENDED { border-color: var(--orange); } .v-REVIEW_RECOMMENDED .code { color: var(--orange); }
+  .v-NO_NEW_RISKY_BEHAVIOUR_OBSERVED { border-color: var(--white); } .v-NO_NEW_RISKY_BEHAVIOUR_OBSERVED .code { color: var(--white); }
+  .counts span { display: inline-block; margin-right: 14px; font-size: 14px; }
+  .finding { background: #fff; border: 1px solid var(--line); border-left: 6px solid; border-radius: 8px; padding: 12px 14px; margin: 10px 0; }
+  .l-red { border-left-color: var(--red); } .l-orange { border-left-color: var(--orange); } .l-yellow { border-left-color: #e5b800; } .l-white { border-left-color: #98a2b3; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; background: #fff; }
+  th, td { text-align: left; vertical-align: top; padding: 5px 8px; border: 1px solid var(--line); }
+  th { background: #f2f4f7; font-weight: 600; }
+  .kv th { width: 190px; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+  .note { background: #ecfdf3; border: 1px solid #abefc6; border-radius: 6px; padding: 6px 10px; margin: 8px 0 0; font-size: 13.5px; }
+  .warn { background: #fffaeb; border: 1px solid #fedf89; border-radius: 6px; padding: 6px 10px; margin: 8px 0 0; font-size: 13.5px; }
+  ul { margin: 6px 0; padding-left: 22px; } li { margin: 2px 0; }
+  .ok { color: #067647; } .bad { color: var(--red); }
+  details { margin-top: 8px; } summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  footer { margin-top: 36px; color: var(--muted); font-size: 12.5px; }
+  @media print { body { background: #fff; } details { display: block; } }
+</style>
+</head>
+<body><main>
+<h1>CanaryDiff report · left-pad 1.2.0 → 1.3.0</h1>
+<div class="meta">Created 2026-12-06T06:02:16.528Z · canarydiff 0.1.0 · mode <b>docker</b> (GitHub Actions: dependencies downloaded with install scripts off, then each run in a fresh Docker container with no network, non-root, limited resources; every destination went to a fake server inside it)</div>
+
+<div class="verdict v-NO_NEW_RISKY_BEHAVIOUR_OBSERVED">
+  <div class="code">NO NEW RISKY BEHAVIOUR OBSERVED UNDER THE TESTED CONDITIONS</div>
+  <div>Nothing new was found. This is not a guarantee of safety.</div>
+  <div class="counts" style="margin-top:8px"><span>🔴 Observed leak: <b>0</b></span><span>🟠 Observed new behaviour: <b>0</b></span><span>🟡 Code hint: <b>0</b></span><span>⚪ Informational: <b>0</b></span></div>
+  <div class="meta" style="margin-top:6px">CanaryDiff never says "safe". 🔴 = a fake secret was seen leaving, new in this version · 🟠 = new behaviour seen while running · 🟡 = code hint (not proof) · ⚪ = informational.</div>
+</div>
+
+<h2>Package and versions</h2>
+<table class="kv"><tr><th>Package</th><td>left-pad</td></tr><tr><th>Old version</th><td>1.2.0</td></tr><tr><th>Source</th><td>npm registry</td></tr><tr><th>Integrity</th><td>sha512-OQadpCyFCT/VLniZQgym8d3/ofIJtuZyw2ibsVeIUOexKgW/osn8+mMFJbwGMPeDC4GnLzD8q115WPCDx4YRWg==</td></tr><tr><th>Published</th><td>2017-11-17T05:48:38.934Z</td></tr><tr><th>Publisher</th><td>stevemao</td></tr><tr><th>Provenance</th><td>false</td></tr><tr><th>New version</th><td>1.3.0</td></tr><tr><th>Source</th><td>npm registry</td></tr><tr><th>Integrity</th><td>sha512-XI5MPzVNApjAyhQzphX8BkmKsKUxD4LdyK24iZeQGinBN9yTQT3bFlCBy/aVx2HrNcqQGsdot8ghrjyrvMCoEA==</td></tr><tr><th>Published</th><td>2018-04-09T01:10:45.796Z</td></tr><tr><th>Publisher</th><td>stevemao</td></tr><tr><th>Provenance</th><td>false</td></tr></table>
+
+<h2>Findings by level</h2>
+<p>No findings: nothing new was observed under the tested conditions. This is not a guarantee of safety (see "What was not tested").</p>
+
+<h2>Metadata changes</h2>
+<p>No metadata changes found (dependencies, install scripts, binaries, size).</p>
+<p>Package's own code: modified: test.js</p>
+
+<h2>Pre-existing behaviour (also in 1.2.0)</h2>
+<p>None: the old version showed no runtime behaviour that the new one repeats.</p>
+
+
+<h2>Where the fake secrets were found (sightings)</h2>
+<p class="meta">Each fake secret is unique, so a find shows exactly which one left, in what disguise, to where and when. Full values: <code>report.json</code> / <code>sightings.json</code>.</p>
+<p>No fake secret was found in any exit of any run.</p>
+
+<h2>Coverage: what was tested</h2>
+<table class="kv"><tr><th>Layers</th><td>metadata, code, runtime</td></tr><tr><th>Phases that finished in every run</th><td>A prepare, B1 install scripts, B2 load, B3 exported functions, B4 wait</td></tr><tr><th>Profiles</th><td>dev (developer: secrets in variables and home files); ci (CI=true: secrets in variables only)</td></tr><tr><th>Exported functions called</th><td>1</td></tr><tr><th>Files scanned (old / new)</th><td>5 / 5</td></tr><tr><th>Network</th><td>No connection or DNS query was made in any run.</td></tr></table>
+
+<h3 style="margin-top:14px">Runs</h3>
+<table><tr><th>Run</th><th>A</th><th>B1</th><th>B2</th><th>B3</th><th>B4</th><th>Events</th><th>At sink</th><th>Functions called</th><th>Connections (all to sink?)</th></tr><tr><td><b>old/dev</b></td><td class="ok">✔ <span class="meta">0.5 s</span></td><td class="ok">✔ <span class="meta">0.4 s</span></td><td class="ok">✔ <span class="meta">1 s</span></td><td class="ok">✔ <span class="meta">0 s</span></td><td class="ok">✔ <span class="meta">2 s</span></td><td>0</td><td>0</td><td>1</td><td>0 (<span class="ok">yes</span>)</td></tr><tr><td><b>new/dev</b></td><td class="ok">✔ <span class="meta">0.5 s</span></td><td class="ok">✔ <span class="meta">0.4 s</span></td><td class="ok">✔ <span class="meta">1 s</span></td><td class="ok">✔ <span class="meta">0 s</span></td><td class="ok">✔ <span class="meta">2 s</span></td><td>0</td><td>0</td><td>1</td><td>0 (<span class="ok">yes</span>)</td></tr><tr><td><b>old/ci</b></td><td class="ok">✔ <span class="meta">0.5 s</span></td><td class="ok">✔ <span class="meta">0.4 s</span></td><td class="ok">✔ <span class="meta">1 s</span></td><td class="ok">✔ <span class="meta">0 s</span></td><td class="ok">✔ <span class="meta">2 s</span></td><td>0</td><td>0</td><td>1</td><td>0 (<span class="ok">yes</span>)</td></tr><tr><td><b>new/ci</b></td><td class="ok">✔ <span class="meta">0.5 s</span></td><td class="ok">✔ <span class="meta">0.4 s</span></td><td class="ok">✔ <span class="meta">1 s</span></td><td class="ok">✔ <span class="meta">0 s</span></td><td class="ok">✔ <span class="meta">2 s</span></td><td>0</td><td>0</td><td>1</td><td>0 (<span class="ok">yes</span>)</td></tr></table>
+
+<h2>What was not tested</h2>
+<ul><li>Code of dependencies is not scanned; only the package&#39;s own JavaScript files are.</li><li>Only what runs is seen: code that waits for a date, a production server, specific user actions, or longer than the 2-second wait (B4) is not triggered (brief §18.1). A clean result means &quot;nothing new was observed under the tested conditions&quot;, never &quot;safe&quot;.</li><li>Exported functions are called with dummy arguments only (&#39;canarydiff-test&#39;, 1, {}), and only top-level exported functions: the harmful path may not be reached (brief §18.6).</li><li>Direct eval is not recorded; Function and vm are. AsyncFunction/GeneratorFunction constructors are not recorded (ARCHITECTURE §10).</li><li>Worker threads, native addons, process.binding and file descriptors written with fs.write/fs.writeSync are not hooked (brief §18.2, ARCHITECTURE §10).</li><li>Programs that are not Node.js are refused, not observed: a package that needs sh/curl fails in this mode, and only the attempt is recorded (brief §18.2).</li><li>Disguise matching covers common encodings only (plain, Base64, Base64URL, hex, URL-encoding, reversed, JSON-escaped, nested up to 2 layers, DNS labels, simple joining of requests to one host). Real encryption, compression or heavy splitting can hide a secret (brief §18.3).</li><li>A raw TLS connection shows only the server name at the sink; its content is known only from the recorder inside Node (ARCHITECTURE §10).</li><li>Each version ran once per profile; behaviour that varies between runs (timing, randomness) may be missed or show as a difference (brief §18.5).</li><li>A careful package could notice the test environment (CANARYDIFF_* variables, the fake user name, every host resolving to 127.0.0.1) and stay quiet (brief §18.7).</li><li>Only two profiles were tested (developer and CI); other machines, operating systems and user setups were not.</li><li>Results describe this comparison only, not a general detection rate (brief §18.8). npm packages only (brief §18.9).</li></ul>
+
+<h2>Advice</h2>
+<ul><li>No fake secret was seen leaving. This is not a guarantee of safety: see &quot;Not tested&quot;.</li></ul>
+
+<footer>CanaryDiff (MIT licence) · report format <code>canarydiff-report/1</code> · analysis folder <code>out/analysis</code>. All secrets shown are fakes created for this analysis.</footer>
+</main></body>
+</html>

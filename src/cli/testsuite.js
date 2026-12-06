@@ -112,7 +112,7 @@ function resultsMarkdown(results, meta) {
     lines.push(`| ${x.id} | ${x.expected.check} | ${x.verdict} | ${c.red} ${c.orange} ${c.yellow} ${c.white} | ${x.outcome} | ${x.caughtBy} | ${x.redProfiles.join(', ') || '–'} | ${x.redPhases.join(', ') || '–'} | ${x.forms.join(', ') || '–'} | ${match} | ${x.seconds} s |`);
   }
   lines.push('');
-  lines.push('Reports: `out/testsuite/Tn/report.html` and `report.json` for each case.');
+  lines.push(`Reports: \`${meta.out || 'out/testsuite'}/Tn/report.html\` and \`report.json\` for each case.`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -203,7 +203,7 @@ async function testsuiteCommand(argv, io) {
   const fixturesUnchanged = hashFixtures() === before;
   const meta = {
     startedAt, tool: `canarydiff ${require('../../package.json').version}`, mode: opts.mode, profiles, node: process.version, platform: process.platform,
-    totalSeconds: Math.round((Date.now() - t0) / 100) / 10, fixturesUnchanged,
+    totalSeconds: Math.round((Date.now() - t0) / 100) / 10, fixturesUnchanged, out: toDisplayPath(opts.out),
   };
   fs.mkdirSync(opts.out, { recursive: true });
   const md = resultsMarkdown(results, meta);

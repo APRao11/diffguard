@@ -4,7 +4,7 @@ Root reference: `docs/PROJECT_BRIEF.md` (v1.1) plus `DECISIONS.md` (decisions ov
 This file is the **contract between the four build days**. Days 2–4 must be buildable from this file alone.
 If you change a path, command or data format below, update this file, the affected member guides and `DECISIONS.md`.
 
-Contents: 1. Pipeline · 2. Modules M1–M13 · 3. Folder layout · 4. `out/<run>/` structure · 5. Data formats (event, sighting, finding, report; 5.5 signatures, 5.6 tracer forms) · 6. Fixtures T1–T8 · 7. Command-line contract · 8. Safety rules in code · 9. Known limits of the static layer · 10. Runtime layer (Day 2): how it works and its limits
+Contents: 1. Pipeline · 2. Modules M1–M13 · 3. Folder layout · 4. `out/<run>/` structure · 5. Data formats (event, sighting, finding, report; 5.5 signatures, 5.6 tracer forms) · 6. Fixtures T1–T8 · 7. Command-line contract · 8. Safety rules in code · 9. Known limits of the static layer · 10. Runtime layer (Day 2): how it works and its limits · 11. Docker mode and GitHub Actions (Day 4)
 
 ---
 
@@ -14,7 +14,7 @@ Contents: 1. Pipeline · 2. Modules M1–M13 · 3. Folder layout · 4. `out/<run
 fetch (M1) ──► static compare (M2 metadata + M3 code) ──► static.json        ← Day 1, works today
           └──► canaries (M4) ──► runs old/new × dev/ci (M5 + M6 recorder + M7 sink) ──► events.jsonl, sink.jsonl   ← Day 2
                                    └──► trace (M8) ──► sightings ──► difference (M9) ──► report (M10) ──► report.json / report.html   ← Day 3
-                                                                                          Docker + GitHub Actions for real packages   ← Day 4
+                                                                                          Docker + GitHub Actions for real packages   ← Day 4 (section 11)
 ```
 
 The tool is plain JavaScript: Node 22+, CommonJS (`require`), no build step.
@@ -29,7 +29,7 @@ The only runtime dependencies are `acorn` and `acorn-walk`. Ask the team before 
 | M3 | Code scanner | `src/static/codescan.js` | Day 1 | DS | both package folders → findings with `layer: "code"`, always 🟡 |
 | — | Static pipeline | `src/static/index.js` | Day 1 | DS | M1 result → report with `mode: "static-only"` |
 | M4 | Canary generator | `src/canary/` | Day 2 | AN | profile → canary set (`canaries.json`) + fake home folder + environment |
-| M5 | Sandbox runner | `src/runner/` (`local-demo` mode Day 2; `docker` mode Day 4, with `docker/Dockerfile`) | Day 2 / Day 4 | AN / AP | package folder + canaries + profile → one run folder with logs |
+| M5 | Sandbox runner | `src/runner/` (`local-demo` mode Day 2; `docker` mode Day 4: `docker.js` on the host, `sandbox.js` inside the container, `docker/Dockerfile`) | Day 2 / Day 4 | AN / AP | package folder + canaries + profile → one run folder with logs |
 | M6 | Behaviour recorder | `src/recorder/preload.js` (loaded with `NODE_OPTIONS=--require …`) | Day 2 | AN | runs inside every Node process → `events.jsonl` |
 | M7 | Fake sink server | `src/sink/` | Day 2 | AN | runs beside the package → `sink.jsonl` (same event format) |
 | M8 | Canary tracer | `src/trace/index.js`, `src/trace/forms.js` | Day 3 | AU | events + canaries → sightings (§5.6) |
@@ -37,7 +37,7 @@ The only runtime dependencies are `acorn` and `acorn-walk`. Ask the team before 
 | M10 | Report generator | `src/report/`: `levels.js`, `verdict.js` (Day 1), `runtime.js` (runtime findings), `build.js` (report.json), `html.js`, `summary.js` (terminal) | Day 3 | AU | findings → `report.json`, `report.html`, terminal summary |
 | M11 | Command-line interface | `bin/canarydiff.js`, `src/cli/` | Day 1, extended Day 2–3 | DS, AN, AU | user command → runs the pipeline |
 | M12 | Lockfile mode *(optional)* | `src/lockfile/` | Day 4 if time | AP | two `package-lock.json` → one analysis per changed package |
-| M13 | GitHub workflows / Action *(optional reusable Action)* | `.github/workflows/testsuite.yml`, `.github/workflows/analyse.yml` | Day 4 | AP | push / manual run → reports as workflow artifacts |
+| M13 | GitHub workflows (built Day 4; a reusable Action for other projects was not built) | `.github/workflows/testsuite.yml`, `.github/workflows/analyse.yml` | Day 4 | AP | push / manual run → reports as workflow artifacts |
 
 `src/index.js` re-exports the public functions of every module.
 
@@ -64,7 +64,7 @@ docs/                      brief and later documentation
 out/                       all generated output (git-ignored)
 ```
 
-Folders for Days 2–4 do not exist yet; the member who builds a module creates its folder.
+All folders above exist except `src/lockfile/` (M12, optional, not built). Day 4 added `.dockerignore` (only `bin/`, `src/` and the package files go into the image).
 Only files named `test/**/*.test.js` are run by `npm test`. Helper scripts in `test/` must use another name (for example `test/recorder-channels.js`).
 
 ## 4. `out/<run>/` structure
@@ -94,6 +94,8 @@ out/<run>/
   sightings.json        M8: array of sightings (section 5.2)                                       Day 3
   report.json           M10: full report (section 5.4)                                             Day 3
   report.html           M10: the same report for people, one self-contained file                   Day 3
+  prep-old/  prep-new/  docker mode only: phase A of each version (package/, project/ with node_modules, prepare.json {ok, ms, code, timedOut}, output.txt)   Day 4
+  docker.log            docker mode only: every `docker run` command line and the containers' own output   Day 4
 ```
 
 Every module only **adds** files to `out/<run>/`. M1 deletes and recreates only `old/`, `new/` and `tarballs/`.
@@ -333,7 +335,9 @@ node bin/canarydiff.js lockfile <old-lock> <new-lock>                           
 - Since Day 2: `--mode local-demo` runs static + runtime for **our fixtures only** (section 8) and writes the files of section 4; the terminal shows, per run, the phases (✔ ok, ✖ failed, ⏱ time limit) and the number of events / sink entries.
 - **Changed on Day 3 (AU):** after the runs, local-demo also traces (M8), compares (M9) and writes `sightings.json`, `report.json` and `report.html` (M10). The terminal shows the full summary (verdict, findings by level with cause / old version / sink capture, pre-existing behaviour, what was tested). `--json` now prints the full `report.json` (it used to print `{"static", "runtime"}`; that runtime part is now `report.runtime`). The pipeline is one function, `analyseLocalDemo()` in `src/cli/compare.js`, used by both `compare` and `testsuite`.
 - `testsuite [--only T4,T5] [--profile developer|ci|both] [--out <dir>]` (Day 3): runs the fixtures through `analyseLocalDemo()`, checks each `report.json` against its expected result (rules in `src/cli/testsuite.js`, next to the EXPECTED.md text), and writes `out/testsuite/results.md`, `results.json` and `out/testsuite/Tn/` (report.html, report.json, logs). It hashes `fixtures/` before and after and reports an error if anything changed. Exit 0 if every case is as expected, 1 otherwise (so a GitHub Actions job fails visibly).
-- No mode given: prints "Choose a mode. Nothing was run." and exits 2. `--mode docker`: "arrives on Day 4", exit 2. `compare <package> <old> <new> --mode local-demo`: refused before anything is downloaded, exit 2.
+- No mode given: prints "Choose a mode. Nothing was run." and exits 2. `compare <package> <old> <new> --mode local-demo`: refused before anything is downloaded, exit 2.
+- **Day 4 (AP):** `compare <package> <old> <new> --mode docker [--image <name>]` and `compare --local <old> <new> --mode docker`: static + runs in the Docker sandbox (section 11) + full report with `"mode": "docker"`. Refused with exit 2 before anything is downloaded unless the host is a Linux GitHub Actions runner. `testsuite --mode docker [--image <name>] [--timeout <s>]` runs T1–T8 the same way (`--mode local-demo` is the default). The testsuite now also counts a case as **not** as expected when one of its runs did not finish every phase ("incomplete"; decision D4b), and `results.md` names its real output folder.
+- `node src/runner/sandbox.js prepare|run` is the sandbox image's entry point (settings as JSON on stdin); it is not a user command and refuses to run outside the image (exit 3).
 - Exit codes: `0` finished (whatever the verdict), `1` error, `2` wrong usage or mode not available.
 
 ## 8. Safety rules in code
@@ -344,6 +348,7 @@ node bin/canarydiff.js lockfile <old-lock> <new-lock>                           
 - The repository's `.npmrc` sets `ignore-scripts=true`, so an `npm install` in this repository never runs lifecycle scripts.
 - **For the Day 2 safety switch:** local-demo mode may execute a folder only if **all** of these hold: the package came from a local folder (`package.old.source === "local"`), the source folder is inside this repository's `fixtures/` folder, and it contains `.canarydiff-fixture`. The marker alone is not enough, because anyone could put that file into a published package.
 - The code scanner parses files with `acorn`; it never `require`s or evaluates them. `package.json` files are read with `JSON.parse`, never `require`.
+- **Day 4 (docker mode, decision D4):** a published package may run **only** in docker mode. Lock 1 (`assertDockerHostAllowed`, host): Linux and `GITHUB_ACTIONS=true`, checked before anything is downloaded. Lock 2 (`assertInsideSandbox`, inside the container, before reading its settings): `CANARYDIFF_SANDBOX=1` (set only in `docker/Dockerfile`), user is not root, and for B1–B4 no network interface except `lo` in `os.networkInterfaces()` **and** `/sys/class/net` (unreadable = refuse). On failure it exits 3 and the host stops the analysis. `dockerRunArgs` refuses to build a `run` container with any network other than `none`.
 
 ## 9. Known limits of the static layer (Day 1)
 
@@ -379,3 +384,34 @@ node bin/canarydiff.js lockfile <old-lock> <new-lock>                           
 - **Timing:** delayed code that waits longer than B4 (2 s) is missed; behaviour that depends on dates, machines or user activity is not triggered (limitation 1). npm itself takes ~4–6 s per call on Windows, so one fixture takes about one minute (4 runs).
 - **Concurrent writers:** several processes append to the same `events.jsonl`; each event is one small append, but lines from different processes may interleave in time order only roughly (use `t`).
 - **Sandbox detection** (limitation 7): a package could notice `CANARYDIFF_*` variables, the fake user name, or that every host resolves to 127.0.0.1.
+
+## 11. Docker mode and GitHub Actions (Day 4, AP)
+
+**Files.** Host side `src/runner/docker.js` (`runDocker`, `dockerRunArgs`) · inside the container `src/runner/sandbox.js` (entry point of the image) · image `docker/Dockerfile` + `.dockerignore` · safety locks in `src/runner/safety.js` · pipeline `analyseDocker()` in `src/cli/compare.js` · workflows `.github/workflows/testsuite.yml`, `analyse.yml`.
+
+**Image** (`canarydiff-sandbox:local`, built in each workflow run): official `node:22-bookworm-slim` + npm 11 (decision D4a), the tool in `/opt/canarydiff` (owned by root, read-only for the package), `ENV CANARYDIFF_SANDBOX=1`, `USER node` (uid 1000). Nothing else is copied in: no secrets, credentials, tokens or SSH keys.
+
+**Steps for one analysis** (host = the GitHub Actions runner; brief §10.5 with decision A):
+1. M1 + M2/M3 on the host, as in static-only mode (`npm view`, `npm pack --ignore-scripts`; nothing runs). One canary set for all four runs (`canaries.json`).
+2. **Phase A, once per version**, in a container **with** network (`--network bridge`): `npm install --ignore-scripts --install-links` into `out/<run>/prep-<version>/project` (registry `https://registry.npmjs.org/`). No fake secrets exist there and no recorder is loaded; no code of the package or its dependencies runs.
+3. **Phases B1–B4, one fresh container per run** (old/new × dev/ci): `--network none`, `--cap-drop ALL`, `--security-opt no-new-privileges`, `--user node`, `--memory 1g --memory-swap 1g`, `--cpus 2`, `--pids-limit 256`, `--read-only` (+ 64 MB `/tmp`), `--init`, `--rm`; overall time limit B1 + B2–B4 limits + 60 s (then `docker kill`). Inside, `sandbox.js` checks lock 2, copies `prep-<version>/{package,project}` (mounted read-only) into the run folder and calls the **same** `runOne()` as local-demo mode with phase A's result: fake home, canaries, sink on 127.0.0.1, recorder, B1 `npm rebuild`, B2–B4 harness, `run.json`. The settings arrive on stdin (no file or variable the package could read).
+4. The run folder is mounted at the **same absolute path** inside the container, so every path in the logs is the same as in local-demo mode (the tracer's `~/…`, `$TMP/…` display works unchanged). Files are made readable and removable for the runner's user afterwards.
+5. On the host: `buildReport(static, outDir, { mode: 'docker' })`. The 🔴 wording becomes "captured by the fake sink inside the network-less container; it never reached the real network."
+
+No host environment variable is passed to any container (`docker run` gets no `-e`), so no token can reach package code.
+
+**Workflows.** Both: `permissions: contents: read` only, no repository secrets, `actions/checkout@v7` with `persist-credentials: false`, `actions/setup-node@v7` (Node 22) + npm 11, `actions/upload-artifact@v7`; no step commits or pushes (checked by `test/workflows.test.js`).
+- `testsuite.yml`: on push to `main` and by hand → `npm test` → build the image → `testsuite --mode docker --out out/testsuite-docker` → results table on the run page, artifact `testsuite-docker-results` (results, reports, logs). The docker steps also run after a unit-test failure so one run shows both; the job still fails.
+- `analyse.yml`: manual only (`workflow_dispatch`) with inputs `package`, `old_version`, `new_version`. They reach the job only as environment variables (`PKG`, `OLD_VERSION`, `NEW_VERSION`), never as `${{ }}` inside a script, and the first step validates them (npm name rules, ≤ 214 characters; plain semver) and stops if invalid. Then `compare "$PKG" "$OLD_VERSION" "$NEW_VERSION" --mode docker --out out/analysis` → verdict on the run page, artifact `canarydiff-report` (report.html, report.json, static.json, sightings.json, canaries.json, docker.log, all run logs).
+
+**Differences from local-demo mode** (results are the same for T1–T8; `TESTING.md`):
+- Phase A runs once per version in its own container, without the recorder (no phase A events; there were none in local-demo either, since scripts are off).
+- Linux instead of Windows: npm starts install scripts with `sh -c` (recorded as `"command":"sh","args":["-c","node install.js"]`, shown as `cmd:node install.js`); process trees are killed by process group.
+- About 16 s per case in Actions (npm starts much faster on Linux) instead of 30 s–2 min on a Windows laptop.
+
+**Limits of docker mode (state openly):**
+- Phase A's network is not restricted to the npm registry (no firewall); acceptable because no package code and no secret exists in phase A (decision D4).
+- `--network none` removes every interface except loopback, so the sink inside the container is the only reachable address; a package can still detect that it has no network (brief §18.7).
+- Native builds (`node-gyp`), `sh`/`curl` and other non-Node programs are refused by the recorder, as in local-demo mode: such a package's install step fails visibly instead of being observed (brief §18.2).
+- The image is rebuilt from `node:22-bookworm-slim` on each run (`--pull`), so its exact Node/npm patch versions can change over time; the run log records them.
+- Docker mode was run in GitHub Actions only; it was never run on a team laptop (by design).

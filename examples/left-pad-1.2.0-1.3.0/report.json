@@ -1,0 +1,259 @@
+{
+  "schema": "canarydiff-report/1",
+  "tool": {
+    "name": "canarydiff",
+    "version": "0.1.0"
+  },
+  "createdAt": "2026-12-06T06:02:16.528Z",
+  "mode": "docker",
+  "package": {
+    "name": "left-pad",
+    "old": {
+      "version": "1.2.0",
+      "source": "registry",
+      "path": "left-pad@1.2.0",
+      "integrity": "sha512-OQadpCyFCT/VLniZQgym8d3/ofIJtuZyw2ibsVeIUOexKgW/osn8+mMFJbwGMPeDC4GnLzD8q115WPCDx4YRWg==",
+      "publishedAt": "2017-11-17T05:48:38.934Z",
+      "publisher": "stevemao",
+      "provenance": false
+    },
+    "new": {
+      "version": "1.3.0",
+      "source": "registry",
+      "path": "left-pad@1.3.0",
+      "integrity": "sha512-XI5MPzVNApjAyhQzphX8BkmKsKUxD4LdyK24iZeQGinBN9yTQT3bFlCBy/aVx2HrNcqQGsdot8ghrjyrvMCoEA==",
+      "publishedAt": "2018-04-09T01:10:45.796Z",
+      "publisher": "stevemao",
+      "provenance": false
+    }
+  },
+  "verdict": {
+    "code": "NO_NEW_RISKY_BEHAVIOUR_OBSERVED",
+    "text": "NO NEW RISKY BEHAVIOUR OBSERVED UNDER THE TESTED CONDITIONS",
+    "reason": "Nothing new was found. This is not a guarantee of safety."
+  },
+  "counts": {
+    "red": 0,
+    "orange": 0,
+    "yellow": 0,
+    "white": 0
+  },
+  "findings": [],
+  "ownCode": {
+    "changed": true,
+    "filesAdded": [],
+    "filesRemoved": [],
+    "filesModified": [
+      "test.js"
+    ]
+  },
+  "sightings": [],
+  "preExisting": [],
+  "coverage": {
+    "layers": [
+      "metadata",
+      "code",
+      "runtime"
+    ],
+    "phases": [
+      "A",
+      "B1",
+      "B2",
+      "B3",
+      "B4"
+    ],
+    "profiles": [
+      "dev",
+      "ci"
+    ],
+    "functionsCalled": 1,
+    "filesScanned": {
+      "old": 5,
+      "new": 5
+    },
+    "parseErrors": [],
+    "notTested": [
+      "Code of dependencies is not scanned; only the package's own JavaScript files are.",
+      "Only what runs is seen: code that waits for a date, a production server, specific user actions, or longer than the 2-second wait (B4) is not triggered (brief §18.1). A clean result means \"nothing new was observed under the tested conditions\", never \"safe\".",
+      "Exported functions are called with dummy arguments only ('canarydiff-test', 1, {}), and only top-level exported functions: the harmful path may not be reached (brief §18.6).",
+      "Direct eval is not recorded; Function and vm are. AsyncFunction/GeneratorFunction constructors are not recorded (ARCHITECTURE §10).",
+      "Worker threads, native addons, process.binding and file descriptors written with fs.write/fs.writeSync are not hooked (brief §18.2, ARCHITECTURE §10).",
+      "Programs that are not Node.js are refused, not observed: a package that needs sh/curl fails in this mode, and only the attempt is recorded (brief §18.2).",
+      "Disguise matching covers common encodings only (plain, Base64, Base64URL, hex, URL-encoding, reversed, JSON-escaped, nested up to 2 layers, DNS labels, simple joining of requests to one host). Real encryption, compression or heavy splitting can hide a secret (brief §18.3).",
+      "A raw TLS connection shows only the server name at the sink; its content is known only from the recorder inside Node (ARCHITECTURE §10).",
+      "Each version ran once per profile; behaviour that varies between runs (timing, randomness) may be missed or show as a difference (brief §18.5).",
+      "A careful package could notice the test environment (CANARYDIFF_* variables, the fake user name, every host resolving to 127.0.0.1) and stay quiet (brief §18.7).",
+      "Only two profiles were tested (developer and CI); other machines, operating systems and user setups were not.",
+      "Results describe this comparison only, not a general detection rate (brief §18.8). npm packages only (brief §18.9)."
+    ]
+  },
+  "advice": [
+    "No fake secret was seen leaving. This is not a guarantee of safety: see \"Not tested\"."
+  ],
+  "outDir": "out/analysis",
+  "runtime": {
+    "runs": [
+      {
+        "run": "old/dev",
+        "phases": {
+          "A": {
+            "ok": true,
+            "ms": 483
+          },
+          "B1": {
+            "ok": true,
+            "ms": 427
+          },
+          "B2": {
+            "ok": true,
+            "ms": 1002
+          },
+          "B3": {
+            "ok": true,
+            "ms": 1
+          },
+          "B4": {
+            "ok": true,
+            "ms": 2002
+          }
+        },
+        "functionsCalled": 1,
+        "calls": [
+          {
+            "name": "(module)",
+            "outcome": "ok"
+          }
+        ],
+        "errors": [],
+        "events": 0,
+        "sinkEntries": 0,
+        "connections": 0,
+        "connectionsOutsideSink": 0
+      },
+      {
+        "run": "new/dev",
+        "phases": {
+          "A": {
+            "ok": true,
+            "ms": 488
+          },
+          "B1": {
+            "ok": true,
+            "ms": 429
+          },
+          "B2": {
+            "ok": true,
+            "ms": 1002
+          },
+          "B3": {
+            "ok": true,
+            "ms": 0
+          },
+          "B4": {
+            "ok": true,
+            "ms": 2002
+          }
+        },
+        "functionsCalled": 1,
+        "calls": [
+          {
+            "name": "(module)",
+            "outcome": "ok"
+          }
+        ],
+        "errors": [],
+        "events": 0,
+        "sinkEntries": 0,
+        "connections": 0,
+        "connectionsOutsideSink": 0
+      },
+      {
+        "run": "old/ci",
+        "phases": {
+          "A": {
+            "ok": true,
+            "ms": 483
+          },
+          "B1": {
+            "ok": true,
+            "ms": 437
+          },
+          "B2": {
+            "ok": true,
+            "ms": 1002
+          },
+          "B3": {
+            "ok": true,
+            "ms": 0
+          },
+          "B4": {
+            "ok": true,
+            "ms": 2002
+          }
+        },
+        "functionsCalled": 1,
+        "calls": [
+          {
+            "name": "(module)",
+            "outcome": "ok"
+          }
+        ],
+        "errors": [],
+        "events": 0,
+        "sinkEntries": 0,
+        "connections": 0,
+        "connectionsOutsideSink": 0
+      },
+      {
+        "run": "new/ci",
+        "phases": {
+          "A": {
+            "ok": true,
+            "ms": 488
+          },
+          "B1": {
+            "ok": true,
+            "ms": 429
+          },
+          "B2": {
+            "ok": true,
+            "ms": 1001
+          },
+          "B3": {
+            "ok": true,
+            "ms": 0
+          },
+          "B4": {
+            "ok": true,
+            "ms": 2003
+          }
+        },
+        "functionsCalled": 1,
+        "calls": [
+          {
+            "name": "(module)",
+            "outcome": "ok"
+          }
+        ],
+        "errors": [],
+        "events": 0,
+        "sinkEntries": 0,
+        "connections": 0,
+        "connectionsOutsideSink": 0
+      }
+    ],
+    "gone": [],
+    "secretSources": {
+      "env-aws": "AWS keys (environment variables AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY)",
+      "env-gh": "GitHub token (environment variable GITHUB_TOKEN)",
+      "env-npm": "npm token (environment variable NPM_TOKEN)",
+      "env-generic": "API key / database password (environment variables API_KEY, DATABASE_URL)",
+      "file-npmrc": "npm token (~/.npmrc)",
+      "file-ssh": "SSH private key (~/.ssh/id_rsa)",
+      "file-aws": "AWS keys (~/.aws/credentials)",
+      "file-git": "GitHub token (~/.git-credentials)",
+      "all-environment-variables": "all environment variables (including every secret in them)"
+    },
+    "network": "No connection or DNS query was made in any run."
+  }
+}
