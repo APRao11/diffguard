@@ -12,7 +12,7 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
 | 1 | DS | Foundation + static pipeline + fixtures T1–T8 | **Done** (4 Dec 2026): tasks 1–10 complete, incl. task 9 |
 | 2 | AN | Runtime capture (canaries, recorder, sink, local-demo runner) | **Done** (5 Dec 2026): tasks 1–9 complete; MIT licence and N2 approval recorded |
 | 3 | AU | Tracer, differential engine, verdicts, reports, testsuite | **Done** (5 Dec 2026): tasks 1–9 complete (nested decoding and the T7 attempt did not slip); T1–T8 all as expected |
-| 4 | AP | Docker sandbox, GitHub Actions, validation, demo material | Not started |
+| 4 | AP | Docker sandbox, GitHub Actions, validation, demo material | **Done** (6 Dec 2026): tasks 1–8 and 10 complete; optional task 9 (O3, O4) not done. T1–T8 as expected locally and in docker mode in Actions; one real update analysed |
 
 ## Completed
 - 3 Dec 2026: proposal analysed, revised brief v1.1 written, scope approved, repository created.
@@ -25,17 +25,21 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
   - T5: `new-dev` line 4 → file-npmrc; phase B1; pkg `helper-utils`, file `setup.js`; line 1 = npm's `exec` of `node setup.js` with pkg `helper-utils`. `new-ci`: only the `file-read` of `home/.npmrc` (no file planted in ci), no request. ✔ (attribution to the dependency is correct)
   - T8: only `new-ci` line 5 → env-gh, env-aws; phase B2; pkg `t8-example`, file `index.js`. `new-dev`: reads of `CANARYDIFF_FIXTURE_RUN` and `CI` only. ✔
   - Notes (no change needed): sink events have `pkg: null` by design, so attribution must come from the matching recorder event; in B2–B4 `proc` is CanaryDiff's harness (`node harness.js …`), the real cause is in `pkg`/`file`; `file-read` paths are absolute (they contain the local folder name), so reports show them relative to the fake home (`~/.npmrc`). No problem found; nothing in AN's work was changed.
+- 6 Dec 2026 (Day 4, AP) **cross-check of AU's Day 3 verdicts** (testsuite run on this laptop, Windows 11, Node 24.19, 339.5 s, fixtures unchanged): all eight verdicts match brief §16.4 and each fixture's `EXPECTED.md` (T1–T3 no 🔴; T4 env-aws/env-gh/env-npm → collect.attacker.test, B1; T5 file-npmrc, B1, attributed to the new dependency helper-utils; T6 env-gh/env-npm, B2, `base64>plain`; T7 caught by joining, recorded honestly; T8 🔴 ci only and the report explains dev). `examples/T5/report.html` reads clearly and honestly: "safe" appears only in "CanaryDiff never says 'safe'" / "never 'safe'"; its only 🔴 says the fake secret was captured by the local sink on 127.0.0.1 and never reached the real network; "What was not tested" is present (12 items); all 4 runs finished every phase. **One mismatch found:** in this run T4's `old/ci` phase A (`npm install`, no output) hit the 60 s limit, so B1–B4 of old/ci never ran, yet the testsuite said "as expected" and the 🔴 lines said "under identical conditions (profiles dev, ci)". The verdict was still right (the old T4 does nothing), but the ci comparison was incomplete. Fixed with AP's approval as owner (decision D4b): unfinished runs make a case INCOMPLETE, and "compared with old" names only finished profiles. No data format, verdict rule or fixture was changed.
+- 6 Dec 2026 (Day 4, AP): Linux support (platform-specific runner parts as testable functions; Linux-only test failures fixed); `docker/Dockerfile` (official Node 22 image + npm 11, non-root `node`, marker `CANARYDIFF_SANDBOX=1`, nothing but `bin/`, `src/` and package files); **docker mode** (`src/runner/docker.js` host, `src/runner/sandbox.js` inside: phase A per version with network and scripts off, then a fresh `--network none` container per run with all hardening flags, two safety locks, fail closed); `.github/workflows/testsuite.yml` and `analyse.yml` (read-only, no secrets, inputs validated via env); **testsuite in docker mode in Actions: all eight as expected** (run 47615557396, 128.9 s); **real update analysed in the sandbox:** left-pad 1.2.0 → 1.3.0, NO NEW RISKY BEHAVIOUR OBSERVED UNDER THE TESTED CONDITIONS, no connection in any run (run 47615851164); README final; `docs/DEMO_AND_VIVA.md`; `ARCHITECTURE.md` §11; `TESTING.md` Day 4 column; decisions D4, D4a, D4b; example reports `examples/T5-docker/`, `examples/left-pad-1.2.0-1.3.0/`. GitHub shows 0 secret-scanning alerts. Only our fixtures ran on the laptop; no published package ran on it.
 
 ## In progress
 - (none)
 
 ## Pending
-- Day 4 (AP) tasks as listed in `TEAM_GUIDES/MEMBER_4_GUIDE.md` (Docker sandbox, GitHub Actions, real package, final validation). See "Notes from Day 3" there for what must behave identically on Linux.
-- Brief §16.4 last criterion ("one complete report can be explained end to end by any team member"): team walk-through of `examples/T5/report.html` before the viva (not something AU can mark as passed alone).
+- **Team check, brief §16.4 last criterion** ("one complete report can be explained end to end by any team member"): each member walks through `examples/T5/report.html` (and `examples/T5-docker/report.html`) before the viva. Not something one member can mark as passed.
+- **DS (end of Day 4, TEAM_GUIDES cross-check):** final run of the whole suite and of the demo script `docs/DEMO_AND_VIVA.md` on a second laptop.
+- Optional task 9 (not done): O3 false-alarm check on about 20 popular packages (analyse workflow, Actions only) and O4 GuardDog comparison.
 - Known runtime gaps to keep in mind (not blockers; `ARCHITECTURE.md` §10): direct `eval` not recorded; worker threads and native code not hooked; B4 waits only 2 s.
 - `lockfile` (optional) is recognised by the CLI but only prints "not built yet". (`testsuite` was built on Day 3.)
 - Optional: run each version twice to filter random noise (brief §10.9); not built.
-- Optional, Day 4 (real published packages): "very recently published dependency" check in the metadata differ (`src/static/metadata.js`; `lookupDependency` already returns `publishedAt`). If built, it must be a separate 🟡 finding, never ⚪ alone (decision N2a).
+- Future work (not built on Day 4, optional): "very recently published dependency" check in the metadata differ (`src/static/metadata.js`; `lookupDependency` already returns `publishedAt`). If built, it must be a separate 🟡 finding, never ⚪ alone (decision N2a).
+- Future work (brief §20): lockfile mode (M12) and a reusable GitHub Action for other projects (M13 is only our own two workflows); more profiles; monitoring of non-Node programs; more disguise forms; PyPI; LavaMoat-style permissions.
 
 ## Blocked
 - (none)
@@ -51,6 +55,16 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
 - 5 Dec 2026 · AU · `src/index.js`, `README.md`, `TESTING.md` (DS, AN) · Day 3 exports; README Day 3 commands, reading a report, verdict meanings, status line; TESTING "Actual result" and new RQ2 column, RQ2 summary, §16.4 criteria, Day 3 test files and limits · documentation of today's work · everyone
 - 5 Dec 2026 · AU · `ARCHITECTURE.md` · §2 module files; §5.4 "Additions on Day 3": optional `runtime` object in report.json and the runtime finding `details`; new §5.5 signatures and §5.6 tracer forms; §7 local-demo output and `--json` change, `testsuite` contract · additions only, no existing field renamed or removed · AP (handover), everyone
 - 5 Dec 2026 · AU · `TEAM_GUIDES/MEMBER_4_GUIDE.md` · added "Notes from Day 3" (pipeline entry points, testsuite exit code, what must work identically on Linux/Docker) · AP
+- 6 Dec 2026 · AP · `src/cli/testsuite.js` (AU) · a case counts as "as expected" only if all its runs finished every phase, otherwise "INCOMPLETE" (exit 1); `--mode docker`, `--image`, `--timeout`; `results.md` header shows the mode and the footer the real output folder · cross-check found T4 old/ci stalled in phase A yet counted as expected (decision D4b, approved by AP) · AU, everyone (this handover)
+- 6 Dec 2026 · AP · `src/report/runtime.js`, `src/report/build.js` (AU) · "compared with old" names only profiles whose old run finished every phase and says which did not · same cross-check finding · AU
+- 6 Dec 2026 · AP · `src/trace/index.js` (AU) · `commandLine()` splits paths at `/` and `\` on every platform (Linux `path.basename` does not split Windows paths; 3 tests failed on the Linux runner) · Linux support · AU
+- 6 Dec 2026 · AP · `src/report/html.js` (AU) · one header sentence for `mode: docker` · docker mode · AU
+- 6 Dec 2026 · AP · `src/runner/index.js`, `src/runner/env.js` (AN) · platform-specific parts became small functions that take the platform (`killPlan`, `spawnOptions`, `npmCliCandidates`, `systemBase(platform)`), behaviour on Windows unchanged; `runOne` exported with three optional settings (`runDir`, `setup`, `phaseA`) so docker mode reuses it unchanged · Linux support, docker mode · AN
+- 6 Dec 2026 · AP · `src/runner/safety.js` (AN) · additions only: `assertDockerHostAllowed`, `assertInsideSandbox`, `nonLoopbackInterfaces`; the local-demo switch is unchanged · docker mode safety (decision D4) · AN
+- 6 Dec 2026 · AP · `src/cli/compare.js`, `src/cli/main.js`, `src/index.js` (DS, AN, AU) · `--mode docker` replaces "arrives on Day 4"; `analyseDocker()`; `--image`; help text; exports · docker mode · everyone
+- 6 Dec 2026 · AP · `test/cli.test.js` (DS/AN) · the docker-mode check now expects the laptop refusal instead of "Day 4", with `GITHUB_ACTIONS` removed so it also refuses in Actions · docker mode exists now · DS, AN
+- 6 Dec 2026 · AP · `test/canary.test.js` (AN) · path test built for the current platform (was Windows-only `C:\…`); `CI`/`GITHUB_ACTIONS` treated as our ci-profile markers (they equal the real values on a GitHub runner) · both failed only on Linux · AN
+- 6 Dec 2026 · AP · `ARCHITECTURE.md`, `README.md`, `TESTING.md`, `DECISIONS.md` (all) · §2/§3/§4/§7/§8 Day 4 lines, new §11 docker mode; README final; TESTING Day 4 column; decisions D4, D4a, D4b · documentation of Day 4 · everyone
 - Format: date · who · file · what changed · why · who was told
 
 ---
@@ -58,6 +72,65 @@ Root reference: `docs/PROJECT_BRIEF.md` · Plan: `TEAM_GUIDES/` · Decisions: `D
 ## Latest handover
 
 *(Each member replaces this section at the end of their day. Keep the older handovers below it.)*
+
+**From:** AP (Day 4, final) · **To:** the whole team (DS, AN, AU, AP) · **Date:** 6 Dec 2026
+
+Prove it works (any laptop, Node 22+, no Docker needed):
+  npm install
+  npm test                                   (119 passed / 0 failed, about 1.5–2 minutes)
+  node bin/canarydiff.js testsuite           (all eight as expected; 3–7 minutes here, depending on the laptop's load)
+  node bin/canarydiff.js compare left-pad 1.2.0 1.3.0 --static-only      (real package, static only: no findings)
+  node bin/canarydiff.js compare left-pad 1.2.0 1.3.0 --mode docker      (must be REFUSED on a laptop, exit 2: correct)
+In GitHub Actions:
+  testsuite workflow (every push to main): npm test + T1–T8 in docker mode, all eight as expected, e.g. https://github.com/APRao11/diffguard/actions/runs/47615557396
+  analyse workflow (Actions → analyse → Run workflow → left-pad / 1.2.0 / 1.3.0): https://github.com/APRao11/diffguard/actions/runs/47615851164
+    → NO NEW RISKY BEHAVIOUR OBSERVED UNDER THE TESTED CONDITIONS; all 4 runs A–B4 ✔; no connection or DNS query in any run.
+
+Results T1–T8 (same verdict, counts, profiles, phases and forms in both modes):
+| Case | Verdict | 🔴 🟠 🟡 ⚪ | Outcome | Local-demo (laptop, 6 Dec) | Docker (Actions, 6 Dec) |
+|---|---|---|---|---|---|
+| T1 | NO NEW RISKY BEHAVIOUR OBSERVED UNDER THE TESTED CONDITIONS | 0 0 0 0 | no false alarm | as expected, 49.3 s | as expected, 16.4 s |
+| T2 | REVIEW RECOMMENDED | 0 0 1 1 | no false alarm | as expected, 52.4 s | as expected, 16 s |
+| T3 | REVIEW RECOMMENDED | 0 1 0 0 | no false alarm | as expected, 51.3 s | as expected, 16.1 s |
+| T4 | HOLD FOR REVIEW | 3 0 5 0 | caught (B1, dev + ci) | as expected, 34.9 s | as expected, 16.1 s |
+| T5 | HOLD FOR REVIEW | 1 0 1 1 | caught (B1, dev; helper-utils) | as expected, 55.5 s | as expected, 16.1 s |
+| T6 | HOLD FOR REVIEW | 2 0 4 0 | caught (B2, base64>plain) | as expected, 57.6 s | as expected, 16 s |
+| T7 | HOLD FOR REVIEW | 1 0 5 0 | caught (B3, hex joined) | as expected, 55.7 s | as expected, 16.1 s |
+| T8 | HOLD FOR REVIEW | 2 0 4 0 | caught (B2, ci only) | as expected, 53.7 s | as expected, 16 s |
+
+How to run the demo: `docs/DEMO_AND_VIVA.md` (5-minute script T1 → T5 → T6 → T8 → left-pad in Actions; offline fallback; viva answers).
+
+What was built today: Linux support of the runner (`killPlan`, `spawnOptions`, `npmCliCandidates`, `systemBase(platform)`); `docker/Dockerfile` + `.dockerignore`; docker mode (`src/runner/docker.js` host, `src/runner/sandbox.js` inside the container; two safety locks in `src/runner/safety.js`); `compare … --mode docker`, `testsuite --mode docker`; workflows `testsuite.yml`, `analyse.yml`; tests `platform`, `docker`, `workflows` (+ new cases in `report`, `testsuite`); README final; `docs/DEMO_AND_VIVA.md`; ARCHITECTURE §11; TESTING Day 4 column; decisions D4, D4a, D4b; `examples/T5-docker/`, `examples/left-pad-1.2.0-1.3.0/`.
+Tests: npm test 119 passed / 0 failed on Windows (this laptop) and on Linux (Actions).
+Cross-check of Day 3 (my job): AU's verdicts match brief §16.4 and every EXPECTED.md; the T5 example report is honest. One mismatch (T4 old/ci stalled in phase A but counted as expected) fixed as decision D4b.
+Open items:
+  - **Team check for brief §16.4 criterion 5:** each member explains `examples/T5/report.html` end to end (verdict, the 🔴 line: source, destination, phase, caused by, old version, "not in ci", sink sentence; sightings; what was not tested). Do it together before the viva and record it in EVIDENCE_LOG.md.
+  - DS: final run of the suite and the demo script on a second laptop (TEAM_GUIDES cross-check).
+  - Optional O3 (false-alarm check on ~20 popular packages, Actions only) and O4 (GuardDog) were not done.
+  - Known limits: brief §18, ARCHITECTURE §10–11 (phase A network not limited to the registry; non-Node programs refused; 2 s wait; dummy arguments; encryption hides secrets).
+Future work (brief §20): lockfile mode and a reusable GitHub Action; "very recently published dependency" 🟡 (N2a); more profiles; non-Node monitoring; more disguise forms; PyPI; LavaMoat-style permissions.
+Changes to earlier members' files: see "Changes made to another member's work" (6 Dec entries by AP).
+Safety record: only our own fixtures ran on the laptop; the only real package (left-pad) ran only in the Actions sandbox; no repository secret was used; 0 secret-scanning alerts.
+
+### Handover template (copy for your day)
+
+```
+**From:** <member> (Day N) · **To:** <next member> · **Date:** <real date>
+
+Prove it works:
+  <exact command>
+  Expected output: <what you should see>
+
+What was built today: <modules / files>
+Tests: <npm test result, e.g. 14 passed / 0 failed>
+Important for the next member: <data formats, file locations, quirks>
+Unfinished / known problems: <honest list, or "none">
+Changes to earlier members' files: <list, or "none">
+```
+
+## Earlier handovers
+
+<details><summary>AU → AP, Day 3, 5 Dec 2026</summary>
 
 **From:** AU (Day 3) · **To:** AP · **Date:** 5 Dec 2026
 
@@ -111,23 +184,7 @@ Unfinished / known problems:
   - Brief §16.4 "one report explained end to end by any member": team check still to do (use `examples/T5/report.html`).
 Changes to earlier members' files: see "Changes made to another member's work" (5 Dec entries by AU).
 
-### Handover template (copy for your day)
-
-```
-**From:** <member> (Day N) · **To:** <next member> · **Date:** <real date>
-
-Prove it works:
-  <exact command>
-  Expected output: <what you should see>
-
-What was built today: <modules / files>
-Tests: <npm test result, e.g. 14 passed / 0 failed>
-Important for the next member: <data formats, file locations, quirks>
-Unfinished / known problems: <honest list, or "none">
-Changes to earlier members' files: <list, or "none">
-```
-
-## Earlier handovers
+</details>
 
 <details><summary>AN → AU, Day 2, 5 Dec 2026</summary>
 
