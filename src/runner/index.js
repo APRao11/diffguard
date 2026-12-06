@@ -28,26 +28,50 @@ function limitsFor(timeoutSec) {
   return { ...DEFAULT_LIMITS, A: ms, B1: ms, B3call: Math.min(ms, DEFAULT_LIMITS.B3call), harness: Math.max(ms, 10000) };
 }
 
-/** npm's own JavaScript entry next to this Node, so npm is started without any shell. */
-function findNpmCli() {
-  const nodeDir = path.dirname(process.execPath);
-  const candidates = [
-    path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    path.join(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+// ---- Platform-specific parts (Day 4, AP: Linux / Docker). Each takes the platform as an argument, so the
+// Linux behaviour can also be unit-tested on a Windows laptop (test/platform.test.js).
+
+/**
+ * Where npm's own JavaScript entry can be, next to this Node, so npm is started as `node npm-cli.js` without
+ * any shell. Windows installer: <node dir>\node_modules\npm. Linux and the official node Docker image:
+ * /usr/local/bin/node → /usr/local/lib/node_modules/npm.
+ */
+function npmCliCandidates(execPath = process.execPath, platform = process.platform) {
+  const p = platform === 'win32' ? path.win32 : path.posix;
+  const nodeDir = p.dirname(execPath);
+  return [
+    p.join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    p.join(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
   ];
-  const found = candidates.find((c) => fs.existsSync(c));
-  if (!found) throw new Error(`npm was not found next to Node (${nodeDir}).`);
+}
+
+function findNpmCli() {
+  const found = npmCliCandidates().find((c) => fs.existsSync(c));
+  if (!found) throw new Error(`npm was not found next to Node (${path.dirname(process.execPath)}).`);
   return found;
 }
 
-/** Kills a process and all its children. Windows: taskkill /T /F; elsewhere: the process group. */
+/** Spawn options: on Linux the child leads its own process group, so killTree can kill it and all its children. */
+function spawnOptions(platform = process.platform) {
+  return { windowsHide: true, shell: false, detached: platform !== 'win32' };
+}
+
+/** How to kill a process tree. Windows: taskkill /T /F (tree). Linux: SIGKILL to the whole process group (-pid). */
+function killPlan(pid, platform = process.platform, systemRoot = process.env.SystemRoot) {
+  if (platform === 'win32') {
+    return { kind: 'taskkill', file: path.win32.join(systemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), args: ['/T', '/F', '/PID', String(pid)] };
+  }
+  return { kind: 'group', pid: -pid, signal: 'SIGKILL' };
+}
+
+/** Kills a process and all its children (plan above). */
 function killTree(child) {
   if (!child.pid) return;
-  if (process.platform === 'win32') {
-    const taskkill = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
-    spawnSync(taskkill, ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore', windowsHide: true });
+  const plan = killPlan(child.pid);
+  if (plan.kind === 'taskkill') {
+    spawnSync(plan.file, plan.args, { stdio: 'ignore', windowsHide: true });
   } else {
-    try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+    try { process.kill(plan.pid, plan.signal); } catch { child.kill('SIGKILL'); }
   }
 }
 
@@ -60,7 +84,7 @@ function runProcess({ args, cwd, env, limitMs, outputFile, label, ipc = false, o
     const start = Date.now();
     fs.appendFileSync(outputFile, `\n===== ${label}\n`);
     const child = spawn(process.execPath, args, {
-      cwd, env, windowsHide: true, shell: false, detached: process.platform !== 'win32',
+      cwd, env, ...spawnOptions(),
       stdio: ['ignore', 'pipe', 'pipe', ...(ipc ? ['ipc'] : [])],
     });
     const messages = [];
@@ -81,11 +105,26 @@ function runProcess({ args, cwd, env, limitMs, outputFile, label, ipc = false, o
 
 const countLines = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).length : 0);
 
-/** One run: one version × one profile. */
-async function runOne({ outDir, version, profile, set, name, limits, npmCli }) {
+/** package.json of the test project that installs the package under test (local-demo and docker mode). */
+function writeTestProject(project, name, mode) {
+  fs.mkdirSync(project, { recursive: true });
+  fs.writeFileSync(path.join(project, 'package.json'), `${JSON.stringify({
+    name: 'canarydiff-test-project', version: '1.0.0', private: true,
+    description: `Test project made by CanaryDiff (${mode} mode)`, dependencies: { [name]: 'file:../package' },
+  }, null, 2)}\n`);
+}
+
+/**
+ * One run: one version × one profile.
+ * Docker mode (Day 4) reuses this unchanged inside the sealed container, with three optional settings:
+ *   runDir  the run folder (default <outDir>/<version>-<profile>)
+ *   setup   (runDir) => void: puts package/ and project/ in place (default: copy from <outDir>/<version>)
+ *   phaseA  result of a phase A that already ran elsewhere ({ok, ms}); then phase A is not run here
+ */
+async function runOne({ outDir, version, profile, set, name, limits, npmCli, runDir: givenRunDir, setup, phaseA, mode = 'local-demo' }) {
   const run = `${version}/${profile}`;
-  const runDir = path.join(outDir, `${version}-${profile}`);
-  fs.rmSync(runDir, { recursive: true, force: true });
+  const runDir = givenRunDir || path.join(outDir, `${version}-${profile}`);
+  if (!givenRunDir) fs.rmSync(runDir, { recursive: true, force: true });
   fs.mkdirSync(runDir, { recursive: true });
   const home = path.join(runDir, 'home');
   plantHome(set, profile, home);
@@ -95,13 +134,13 @@ async function runOne({ outDir, version, profile, set, name, limits, npmCli }) {
   for (const f of ['events.jsonl', 'sink.jsonl', 'netaudit.jsonl', 'output.txt']) fs.writeFileSync(path.join(runDir, f), '');
 
   // The package (copied from the M1 copy) and a test project that depends on it.
-  copyPackage(path.join(outDir, version), path.join(runDir, 'package'));
   const project = path.join(runDir, 'project');
-  fs.mkdirSync(project, { recursive: true });
-  fs.writeFileSync(path.join(project, 'package.json'), `${JSON.stringify({
-    name: 'canarydiff-test-project', version: '1.0.0', private: true,
-    description: 'Test project made by CanaryDiff (local-demo mode)', dependencies: { [name]: 'file:../package' },
-  }, null, 2)}\n`);
+  if (setup) {
+    setup(runDir);
+  } else {
+    copyPackage(path.join(outDir, version), path.join(runDir, 'package'));
+    writeTestProject(project, name, mode);
+  }
 
   let current = 'A';
   const sink = await startSink({ logFile: path.join(runDir, 'sink.jsonl'), run, getPhase: () => current });
@@ -116,10 +155,12 @@ async function runOne({ outDir, version, profile, set, name, limits, npmCli }) {
 
   try {
     // A: prepare. Scripts OFF, offline: fixtures have no registry dependencies, so nothing is downloaded.
-    const a = await runProcess({
+    // Docker mode: phase A already ran in its own container (network on, scripts off); only its result is kept.
+    const a = phaseA ? { ok: Boolean(phaseA.ok), ms: phaseA.ms || 0, code: phaseA.code, timedOut: Boolean(phaseA.timedOut) } : await runProcess({
       args: [npmCli, 'install', '--ignore-scripts', '--offline', '--no-audit', '--no-fund', '--install-links'],
       cwd: project, env: envFor('A'), limitMs: limits.A, outputFile, label: 'A: npm install --ignore-scripts --offline --install-links',
     });
+    if (phaseA) fs.appendFileSync(outputFile, `\n===== A: ran before, in its own container (network on, install scripts off); ok=${a.ok}, ${a.ms} ms\n`);
     phases.A = { ok: a.ok, ms: a.ms, ...(a.timedOut ? { timedOut: true } : {}) };
     if (!a.ok) errors.push(`A: npm install failed (exit ${a.code}${a.timedOut ? ', time limit' : ''}); see output.txt`);
 
@@ -196,4 +237,6 @@ async function runLocalDemo(fetched, o) {
   return { canariesFile: toDisplayPath(canariesFile), limits, runs };
 }
 
-module.exports = { runLocalDemo, runProcess, findNpmCli, killTree, limitsFor, DEFAULT_LIMITS };
+module.exports = {
+  runLocalDemo, runOne, runProcess, writeTestProject, findNpmCli, npmCliCandidates, killTree, killPlan, spawnOptions, limitsFor, DEFAULT_LIMITS,
+};

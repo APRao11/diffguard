@@ -121,6 +121,7 @@ test('a child process started with the run environment sees none of the real env
 });
 
 test('NODE_OPTIONS quotes the recorder path so that paths with spaces work', () => {
-  const value = nodeOptionsRequire('C:\\My Folder\\with space\\preload.js');
+  // Day 4 (AP): built for this platform (C:\My Folder\… on Windows, /My Folder/… on Linux in GitHub Actions).
+  const value = nodeOptionsRequire(path.join(path.parse(process.cwd()).root, 'My Folder', 'with space', 'preload.js'));
   assert.match(value, /^--require "[^"\\]*with space\/preload\.js"$/);
 });

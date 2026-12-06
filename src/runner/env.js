@@ -7,7 +7,8 @@
 
 const path = require('node:path');
 
-const IS_WINDOWS = process.platform === 'win32';
+// The platform is a parameter (default: this computer), so the Linux environment used inside the Docker
+// sandbox can also be checked by unit tests on Windows (Day 4, AP).
 
 /**
  * Value for NODE_OPTIONS that preloads the recorder.
@@ -22,9 +23,9 @@ function nodeOptionsRequire(file) {
 }
 
 /** The few system values Windows/Node need. Fixed values, not copied from the user's environment list. */
-function systemBase() {
-  const nodeDir = path.dirname(process.execPath);
-  if (IS_WINDOWS) {
+function systemBase(platform = process.platform) {
+  if (platform === 'win32') {
+    const nodeDir = path.win32.dirname(process.execPath);
     // SystemRoot is the Windows folder (normally C:\Windows); it is not personal data.
     const systemRoot = process.env.SystemRoot || process.env.SYSTEMROOT || 'C:\\Windows';
     const system32 = path.join(systemRoot, 'System32');
@@ -42,7 +43,9 @@ function systemBase() {
       LOGONSERVER: '\\\\CANARYDIFF',
     };
   }
-  return { PATH: [nodeDir, '/usr/bin', '/bin'].join(':'), LANG: 'C.UTF-8' };
+  // Linux (and the Docker image): Node's folder (/usr/local/bin in the official image) + the system folders.
+  // npm starts install scripts with "sh -c <script>", so sh must be found in /usr/bin or /bin.
+  return { PATH: [path.posix.dirname(process.execPath.split(path.sep).join('/')), '/usr/bin', '/bin'].join(':'), LANG: 'C.UTF-8' };
 }
 
 /**
@@ -55,6 +58,7 @@ function systemBase() {
  * @param {string} o.phase        "A" | "B1" | "B2" …
  * @param {object} o.sink         { http, tcp, dns } ports of the fake sink
  * @param {string} o.recorder     path of src/recorder/preload.js
+ * @param {string} [o.platform]   'win32' | 'linux' … (default: this computer)
  * @returns {Object<string,string>}
  */
 function buildRunEnv(o) {
@@ -62,8 +66,9 @@ function buildRunEnv(o) {
   const home = path.resolve(o.homeDir);
   const tmp = path.join(runDir, 'tmp');
   const npmDir = path.join(runDir, 'npm');
+  const isWindows = (o.platform || process.platform) === 'win32';
   const env = {
-    ...systemBase(),
+    ...systemBase(o.platform || process.platform),
     // Fake home folder (os.homedir() reads USERPROFILE on Windows and HOME elsewhere: set both).
     HOME: home,
     USERPROFILE: home,
@@ -72,7 +77,7 @@ function buildRunEnv(o) {
     TEMP: tmp,
     TMP: tmp,
     TMPDIR: tmp,
-    ...(IS_WINDOWS ? { HOMEDRIVE: path.parse(home).root.replace(/\\$/, ''), HOMEPATH: home.slice(path.parse(home).root.length - 1) } : {}),
+    ...(isWindows ? { HOMEDRIVE: path.parse(home).root.replace(/\\$/, ''), HOMEPATH: home.slice(path.parse(home).root.length - 1) } : {}),
     // npm: cache, user config, global config and prefix inside the run folder; never online.
     npm_config_cache: path.join(npmDir, 'cache'),
     npm_config_userconfig: path.join(npmDir, 'npmrc'),
@@ -109,4 +114,4 @@ function runFolders(runDir) {
   return [path.join(r, 'tmp'), path.join(r, 'npm', 'cache'), path.join(r, 'npm', 'prefix')];
 }
 
-module.exports = { buildRunEnv, runFolders, nodeOptionsRequire };
+module.exports = { buildRunEnv, runFolders, nodeOptionsRequire, systemBase };
