@@ -1,0 +1,102 @@
+# CanaryDiff analyse (Day 4, AP): analyse ONE real published npm update in the Docker sandbox.
+# Manual only: Actions → analyse → Run workflow → package, old version, new version.
+# Security rules (brief §13):
+#   - read-only token, NO repository secrets, no token is passed to any step or container;
+#   - the inputs never appear inside a script: they arrive as environment variables and are validated first
+#     (npm package name rules, plain semver versions); the job stops if they are not valid;
+#   - the package's code runs only inside the sealed container (--network none, non-root, limits);
+#   - no step commits or pushes; the reports are uploaded as artifacts.
+name: analyse
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'npm package name (for example left-pad)'
+        required: true
+        type: string
+      old_version:
+        description: 'Old version, exact (for example 1.2.0)'
+        required: true
+        type: string
+      new_version:
+        description: 'New version, exact (for example 1.3.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  analyse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PKG: ${{ inputs.package }}
+      OLD_VERSION: ${{ inputs.old_version }}
+      NEW_VERSION: ${{ inputs.new_version }}
+    steps:
+      - name: Validate the inputs (stop if not valid)
+        run: |
+          set -eu
+          name_re='^(@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*$'
+          semver_re='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+          if [ "${#PKG}" -gt 214 ] || ! [[ "$PKG" =~ $name_re ]]; then
+            echo "::error::The package name is not a valid npm package name."; exit 1
+          fi
+          for v in "$OLD_VERSION" "$NEW_VERSION"; do
+            if [ "${#v}" -gt 64 ] || ! [[ "$v" =~ $semver_re ]]; then
+              echo "::error::A version is not a plain semver version such as 1.2.0."; exit 1
+            fi
+          done
+          if [ "$OLD_VERSION" = "$NEW_VERSION" ]; then echo "::error::Old and new version are the same."; exit 1; fi
+          echo "Inputs are valid."
+
+      - name: Check out the repository (the token is not kept on disk)
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install the tool's dependencies (install scripts off, see .npmrc)
+        run: npm ci --ignore-scripts
+
+      - name: Build the sandbox image
+        run: docker build --pull -t canarydiff-sandbox:local -f docker/Dockerfile .
+
+      - name: Analyse the update in the Docker sandbox
+        run: node bin/canarydiff.js compare "$PKG" "$OLD_VERSION" "$NEW_VERSION" --mode docker --out out/analysis
+
+      - name: Verdict on the run page
+        if: always()
+        run: |
+          if [ -f out/analysis/report.json ]; then
+            node -e 'const r = require("./out/analysis/report.json"); const c = r.counts;
+              console.log(`### CanaryDiff (docker mode): ${r.verdict.text}\n\n🔴 ${c.red} · 🟠 ${c.orange} · 🟡 ${c.yellow} · ⚪ ${c.white}\n\nFull report: artifact canarydiff-report (report.html).`)' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the report and the logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: canarydiff-report
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            out/analysis/report.html
+            out/analysis/report.json
+            out/analysis/static.json
+            out/analysis/sightings.json
+            out/analysis/canaries.json
+            out/analysis/docker.log
+            out/analysis/prep-*/output.txt
+            out/analysis/prep-*/prepare.json
+            out/analysis/*-*/run.json
+            out/analysis/*-*/events.jsonl
+            out/analysis/*-*/sink.jsonl
+            out/analysis/*-*/netaudit.jsonl
+            out/analysis/*-*/output.txt
