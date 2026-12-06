@@ -1,0 +1,72 @@
+# CanaryDiff testsuite (Day 4, AP): unit tests + the fixtures T1-T8 in docker mode (the sealed sandbox).
+# Runs on every push to main and by hand (Actions → testsuite → Run workflow).
+# Security: read-only token, no repository secrets, no step commits or pushes, only official GitHub actions.
+name: testsuite
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testsuite-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  testsuite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository (the token is not kept on disk)
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install the tool's dependencies (install scripts off, see .npmrc)
+        run: npm ci --ignore-scripts
+
+      - name: Unit tests (npm test)
+        run: npm test
+
+      - name: Build the sandbox image
+        run: docker build --pull -t canarydiff-sandbox:local -f docker/Dockerfile .
+
+      - name: Testsuite T1-T8 in docker mode
+        run: node bin/canarydiff.js testsuite --mode docker --out out/testsuite-docker
+
+      - name: Results table on the run page
+        if: always()
+        run: |
+          if [ -f out/testsuite-docker/results.md ]; then cat out/testsuite-docker/results.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload results, reports and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: testsuite-docker-results
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            out/testsuite-docker/results.md
+            out/testsuite-docker/results.json
+            out/testsuite-docker/T*/report.html
+            out/testsuite-docker/T*/report.json
+            out/testsuite-docker/T*/static.json
+            out/testsuite-docker/T*/sightings.json
+            out/testsuite-docker/T*/canaries.json
+            out/testsuite-docker/T*/docker.log
+            out/testsuite-docker/T*/prep-*/output.txt
+            out/testsuite-docker/T*/prep-*/prepare.json
+            out/testsuite-docker/T*/*-*/run.json
+            out/testsuite-docker/T*/*-*/events.jsonl
+            out/testsuite-docker/T*/*-*/sink.jsonl
+            out/testsuite-docker/T*/*-*/netaudit.jsonl
+            out/testsuite-docker/T*/*-*/output.txt
