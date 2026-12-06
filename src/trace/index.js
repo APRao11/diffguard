@@ -81,7 +81,8 @@ function displayPath(p, runDir) {
 /** The command an exec event really started: npm wraps install scripts in cmd.exe /c or sh -c. */
 function commandLine(event) {
   const args = Array.isArray(event.args) ? event.args : [];
-  const prog = path.basename(String(event.command || '')).toLowerCase().replace(/\.exe$/, '');
+  // Split at / and \ on every platform (Day 4: path.basename on Linux does not split Windows paths).
+  const prog = String(event.command || '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
   if (prog === 'cmd') {
     const i = args.findIndex((a) => String(a).toLowerCase() === '/c');
     if (i >= 0) return args.slice(i + 1).join(' ');

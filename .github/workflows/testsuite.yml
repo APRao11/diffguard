@@ -31,16 +31,34 @@ jobs:
           node-version: 22
 
       - name: Install the tool's dependencies (install scripts off, see .npmrc)
+        id: install
         run: npm ci --ignore-scripts
 
       - name: Unit tests (npm test)
         run: npm test
 
+      # The docker steps also run when a unit test failed, so one run shows both results (the job still fails).
       - name: Build the sandbox image
+        id: image
+        if: always() && steps.install.outcome == 'success'
         run: docker build --pull -t canarydiff-sandbox:local -f docker/Dockerfile .
 
       - name: Testsuite T1-T8 in docker mode
+        if: always() && steps.image.outcome == 'success'
         run: node bin/canarydiff.js testsuite --mode docker --out out/testsuite-docker
+
+      - name: Upload the logs of the unit tests' own runs (only if a step failed)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-run-logs
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            out/test-*/**/output.txt
+            out/test-*/**/events.jsonl
+            out/test-*/**/run.json
+            out/test-*/**/sink.jsonl
 
       - name: Results table on the run page
         if: always()

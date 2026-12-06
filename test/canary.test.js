@@ -109,6 +109,8 @@ test('a child process started with the run environment sees none of the real env
   // Windows fixed system values (the Windows folder, cmd.exe, extensions) are allowed; nothing personal.
   // HOMEDRIVE = drive letter of the fake home inside the run folder (may equal the real drive letter).
   const system = new Set(['SystemRoot', 'SYSTEMROOT', 'WINDIR', 'windir', 'SystemDrive', 'SYSTEMDRIVE', 'ComSpec', 'COMSPEC', 'PATHEXT', 'LANG', 'HOMEDRIVE']);
+  // CI and GITHUB_ACTIONS are the ci profile's markers (set by us); in GitHub Actions the real values happen to be equal (Day 4).
+  for (const k of ['CI', 'GITHUB_ACTIONS']) system.add(k);
   for (const [k, v] of Object.entries(seen)) {
     if (system.has(k)) continue;
     const realValue = Object.entries(process.env).find(([rk]) => rk.toLowerCase() === k.toLowerCase());
