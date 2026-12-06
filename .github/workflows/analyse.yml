@@ -62,6 +62,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Use npm 11 (same major as the team laptops; see DECISIONS.md D4a)
+        run: npm install -g npm@11 --ignore-scripts --no-audit --no-fund && npm --version
+
       - name: Install the tool's dependencies (install scripts off, see .npmrc)
         run: npm ci --ignore-scripts
 
